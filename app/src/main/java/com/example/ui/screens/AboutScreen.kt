@@ -23,11 +23,11 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -116,7 +116,7 @@ fun AboutScreen(
                                 }
                             }
                             Text(
-                                text = "مترجم دوطرفه سه‌بعدی با تشخیص چهره، دست و بدن از دوربین و گالری عکس/فیلم",
+                                text = "مترجم دوطرفه زبان اشاره با کاراکترهای واقعی و انیمیشنی دقیقاً مطابق تصویر",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.9f),
                             )
@@ -140,7 +140,7 @@ fun AboutScreen(
                             Text("درباره این برنامه", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                         }
                         Text(
-                            text = "نسخه ۱.۸ برنامه «زبان اشاره ناشنوایان» را به یک مترجم دوطرفه کامل تبدیل می‌کند: علاوه بر تبدیل متن فارسی به انیمیشن سه‌بعدی، اکنون با دوربین زنده (CameraX) و گالری عکس و فیلم (انتخابگر امن اندروید بدون دسترسی به حافظه)، حالت چهره، فرم دست‌ها و حرکت بدن شخص را تحلیل کرده و به کلمه یا جمله فارسی همراه با پخش صوتی و بازآفرینی سه‌بعدی ترجمه می‌کند.",
+                            text = "در نسخه ۱.۹ آدمک سه‌بعدی ساده قبلی به‌طور کامل حذف شد و با «موتور کاراکتر استودیویی ۲.۵ بعدی» جایگزین گردید. اکنون دقیقاً همان ۴ کاراکتر باکیفیت داخل تنظیمات (مرد واقعی، زن واقعی با شال، مرد انیمیشنی پیکساری و زن انیمیشنی پیکساری) با چهره اصلی، پلک‌زدن طبیعی، تنفس، آستین‌های متحرک و دست‌های ۵ انگشتی هم‌رنگ پوست و لباس اجرا می‌شوند.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -159,19 +159,29 @@ fun AboutScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "فناوری‌های بینایی، گرافیک، صوت و به‌روزرسانی",
+                            text = "فناوری‌های گرافیک کاراکتر، بینایی و صوت",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         AboutSpecRow(
-                            icon = Icons.Rounded.CameraAlt,
-                            title = "بینایی چندوجهی دوربین و گالری (CameraX 1.5.0 + Gemini Vision)",
-                            subtitle = "تحلیل همزمان چهره، شکل دست و حرکت بدن با ثبت تک‌فریم، عکاسی ۳ فریمی حرکت، اسکن خودکار پیوسته و استخراج خودکار ۴ تا ۸ فریم کلیدی از فیلم‌های گالری با Android Photo Picker.",
+                            icon = Icons.Rounded.Face,
+                            title = "موتور کاراکتر استودیویی (۱ به ۱ با پرتره‌های تنظیمات)",
+                            subtitle = "جداسازی هوشمند پس‌زمینه هر ۴ پرتره با لبه نرم، نمونه‌برداری دقیق رنگ پوست و لباس از همان تصویر، تنفس و پلک‌زدن طبیعی، نورپردازی واکنشی حالت چهره و ادغام بی‌درز با بدن و دست‌ها.",
                         )
                         AboutSpecRow(
-                            icon = Icons.Rounded.SystemUpdate,
-                            title = "آپدیت کم‌حجم و منعطف گوگل پلی (App Update KTX 2.1.0)",
-                            subtitle = "دریافت نسخه‌های جدید از طریق دانلود پس‌زمینه (Flexible) و تفکیک هوشمند زبان/چگالی/معماری در App Bundle با نمایش زنده پیشرفت بر حسب مگابایت.",
+                            icon = Icons.Rounded.AccessibilityNew,
+                            title = "بازوها و دست‌های ۵ انگشتی آناتومیک + IK",
+                            subtitle = "آستین‌های منحنی سایه‌پردازی‌شده مطابق لباس هر کاراکتر (پیراهن دکمه‌دار، پلیور یقه‌اسکی، بافتنی و شال)، دست‌های ۵ انگشتی با تشخیص کف/پشت دست، ناخن، سایه تماس و درخشش SSS.",
+                        )
+                        AboutSpecRow(
+                            icon = Icons.Rounded.CameraAlt,
+                            title = "بینایی چندوجهی دوربین و گالری (CameraX 1.5.0 + Gemini Vision)",
+                            subtitle = "تحلیل همزمان چهره، شکل دست و حرکت بدن با ثبت تک‌فریم، عکاسی ۳ فریمی حرکت، اسکن خودکار پیوسته و استخراج ۴ تا ۸ فریم کلیدی از فیلم‌های گالری با Android Photo Picker.",
+                        )
+                        AboutSpecRow(
+                            icon = Icons.Rounded.Animation,
+                            title = "انیمیشن فوق‌نرم با منحنی Catmull-Rom و میرایی زنده",
+                            subtitle = "شتاب‌گیری C2 درجه ۵، مسیرهای قوسی طبیعی مچ، میرایی نمایی مستقل از نرخ فریم و نمای عمق (پارالاکس) همراه با زوم دو انگشتی.",
                         )
                         AboutSpecRow(
                             icon = Icons.Rounded.RecordVoiceOver,
@@ -179,24 +189,14 @@ fun AboutScreen(
                             subtitle = "پخش کامل جریان صوتی PCM بدون قطع‌شدگی، همگام‌سازی ایمن توقف در هر دو حالت آنلاین و آفلاین، و انتخاب صدای مرد/زن متناسب با کاراکتر.",
                         )
                         AboutSpecRow(
-                            icon = Icons.Rounded.Animation,
-                            title = "انیمیشن فوق‌نرم با منحنی Catmull-Rom و میرایی زنده",
-                            subtitle = "شتاب‌گیری C2 درجه ۵، مسیرهای قوسی طبیعی مچ، میرایی نمایی مستقل از نرخ فریم برای دست‌ها و دوربین و ریتم پایه ۱.۸۵× آرام‌تر.",
-                        )
-                        AboutSpecRow(
-                            icon = Icons.Rounded.ViewInAr,
-                            title = "۳ پروفایل شیدر سخت‌افزاری OpenGL ES 2.0",
-                            subtitle = "OpenGL استاندارد، شیدر MetaHuman (الهام از UE5 با ACES Filmic و SSS عمیق) و شیدر HDRP (الهام از Unity با نور لبه‌ای شفاف).",
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = "آپدیت کم‌حجم و منعطف گوگل پلی (App Update KTX 2.1.0)",
+                            subtitle = "دریافت نسخه‌های جدید در پس‌زمینه (Flexible) و تفکیک هوشمند App Bundle.",
                         )
                         AboutSpecRow(
                             icon = Icons.Rounded.AutoAwesome,
                             title = "ترجمه هوشمند جملات فارسی",
-                            subtitle = "تبدیل هر کلمه یا جمله دلخواه به ساختار معنایی زبان اشاره ایرانی با کلیدفریم‌های سه‌بعدی و راهنمای گام‌به‌گام.",
-                        )
-                        AboutSpecRow(
-                            icon = Icons.Rounded.AccessibilityNew,
-                            title = "۴ کاراکتر آماده + شخصی‌سازی کامل",
-                            subtitle = "مرد و زن در دو سبک واقعی و انیمیشنی پیکساری همراه با شخصی‌سازی رنگ پوست، مو، چشم، لباس، پس‌زمینه، تم و اندازه فونت.",
+                            subtitle = "تبدیل هر کلمه یا جمله دلخواه به ساختار معنایی زبان اشاره ایرانی با راهنمای گام‌به‌گام.",
                         )
                     }
                 }
@@ -221,7 +221,7 @@ fun AboutScreen(
                             )
                         }
                         Text(
-                            text = "• افزودن صفحه کامل «دوربین زنده و گالری عکس/فیلم» برای تشخیص کلمات و جملات از چهره، دست و حرکت بدن با CameraX 1.5.0 و Gemini Vision\n• پشتیبانی از ثبت تک‌فریم، عکاسی ۳ فریمی حرکت، اسکن خودکار پیوسته (۳ تا ۸ ثانیه) و جابه‌جایی سریع دوربین جلو/عقب\n• افزودن انتخابگر امن اندروید (Photo Picker) بدون نیاز به مجوز حافظه برای ترجمه کامل عکس و فیلم با استخراج هوشمند ۴ تا ۸ فریم کلیدی\n• نمایش تحلیل مجزای حالت چهره، فرم دست‌ها، مسیر حرکت بدن، درصد اطمینان، تاریخچه نشست و دکمه‌های «پخش سه‌بعدی» و «خواندن صوتی»\n• افزودن بخش تنظیمات دوربین و گالری، و به‌روزرسانی کامل تب‌های راهنما، تنظیمات، درباره ما و README.md",
+                            text = "• حذف کامل آدمک ساده قبلی (فایل‌های OpenGL قدیمی) که فقط مدل مو را عوض می‌کرد\n• ساخت موتور جدید «کاراکتر استودیویی ۲.۵ بعدی» با نمایش دقیق همان ۴ تصویر پرتره واقعی و انیمیشنی پیکساری داخل تنظیمات\n• جداسازی هوشمند پس‌زمینه پرتره‌ها با لبه نرم و نمونه‌برداری خودکار رنگ پوست، لباس و شال از خود تصویر\n• بازطراحی کامل بازوها، آستین‌ها (بدون حلقه زرد اضافی) و دست‌های آناتومیک ۵ انگشتی با تشخیص کف/پشت دست، سایه‌پردازی حجمی و ناخن\n• افزودن پلک‌زدن طبیعی، تنفس، نورپردازی واکنشی حالت چهره، نمای عمق پارالاکس و اصلاح کادربندی روی صفحات کوتاه و بلند\n• به‌روزرسانی کامل تب‌های راهنما، تنظیمات، درباره ما و README.md",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )

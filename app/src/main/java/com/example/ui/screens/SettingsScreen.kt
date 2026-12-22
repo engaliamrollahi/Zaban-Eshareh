@@ -384,7 +384,7 @@ private fun SettingsControlsList(
                         )
                     }
                     Text(
-                        text = "دوربین و گالری هوشمند، کاراکتر، شیدر MetaHuman/HDRP، نرمی حرکت، صوت فارسی و آپدیت کم‌حجم گوگل پلی (نسخه ${BuildConfig.VERSION_NAME})",
+                        text = "کاراکترهای واقعی و انیمیشنی مطابق تصویر، دوربین و گالری هوشمند، نرمی حرکت، صوت فارسی و آپدیت گوگل پلی (نسخه ${BuildConfig.VERSION_NAME})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -527,7 +527,7 @@ private fun SettingsControlsList(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "نکته فنی: هسته‌های سنگین بومی Unreal Engine و Unity به‌طور مستقیم در این برنامه اندرویدی سبک قابل تعبیه نیستند؛ بنابراین پروفایل‌های واقعی GLSL روی موتور OpenGL ES 2.0 پیاده‌سازی شده‌اند تا سبک نورپردازی، پوست SSS، بازتاب دوقلوی مو و رنگ‌بندی ACES MetaHuman و HDRP را تنها روی کاراکترها شبیه‌سازی کنند.",
+                            text = "هر ۴ کاراکتر بالا دقیقاً با همان تصویر پرتره واقعی یا انیمیشنی پیکساری خودشان روی صحنه متحرک می‌شوند. پروفایل‌های MetaHuman و HDRP و استاندارد، رنگ‌بندی نور، هاله لبه‌ای، پس‌زمینه و کنتراست استودیویی را تغییر می‌دهند.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -538,87 +538,12 @@ private fun SettingsControlsList(
 
             // 1. Avatar Appearance Personalization Card
             item {
-                SettingsCard(title = "شخصی‌سازی چهره و پوشش مدل سه‌بعدی") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.FaceRetouchingNatural, "سبک مو یا پوشش سر")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            AvatarHeadStyle.entries.forEach { style ->
-                                FilterChip(
-                                    selected = settings.headStyle == style,
-                                    onClick = { onHeadStyleChanged(style) },
-                                    label = { Text(style.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                    modifier = Modifier.testTag("head_style_${style.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.ColorLens, "رنگ پوست طبیعی (SSS)")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            SkinTone.entries.forEach { tone ->
-                                val swatch = when (tone) {
-                                    SkinTone.WARM_IVORY -> Color(0xFFF1C6A8)
-                                    SkinTone.GOLDEN_OLIVE -> Color(0xFFDEB084)
-                                    SkinTone.HONEY_BRONZE -> Color(0xFFC08659)
-                                    SkinTone.DEEP_ESPRESSO -> Color(0xFF7D5037)
-                                }
-                                ColorSwatchItem(
-                                    label = tone.labelFa,
-                                    color = swatch,
-                                    selected = settings.skinTone == tone,
-                                    onClick = { onSkinToneChanged(tone) },
-                                    tag = "skin_${tone.name.lowercase()}",
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.Palette, "رنگ مو و ابرو")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            HairColor.entries.forEach { hc ->
-                                ColorSwatchItem(
-                                    label = hc.labelFa,
-                                    color = Color(hc.darkHex),
-                                    selected = settings.hairColor == hc,
-                                    onClick = { onHairColorChanged(hc) },
-                                    tag = "hair_${hc.name.lowercase()}",
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.RemoveRedEye, "رنگ عنبیه چشم")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            EyeColor.entries.forEach { ec ->
-                                ColorSwatchItem(
-                                    label = ec.labelFa,
-                                    color = Color(ec.innerHex),
-                                    selected = settings.eyeColor == ec,
-                                    onClick = { onEyeColorChanged(ec) },
-                                    tag = "eye_${ec.name.lowercase()}",
-                                )
-                            }
-                        }
-                    }
+                SettingsCard(title = "تنظیم رنگ لباس، نور و پس‌زمینه صحنه") {
+                    Text(
+                        text = "چهره، مو، ابرو و چشم هر کاراکتر به‌صورت ثابت و دقیق مطابق تصویر انتخابی بالا نمایش داده می‌شود تا بیشترین شباهت حفظ شود.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionLabel(Icons.Rounded.Palette, "رنگ لباس استودیویی")

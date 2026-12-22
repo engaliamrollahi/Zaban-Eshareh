@@ -1,6 +1,5 @@
 package com.example.engine3d
 
-import android.opengl.GLSurfaceView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,10 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,18 +45,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
-import com.example.engine3d.gl.SignGlRenderState
-import com.example.engine3d.gl.SignGlRenderer
+import com.example.engine3d.studio.StudioCharacterStage
 import com.example.model.AppSettings
 import com.example.model.CameraPreset
 import com.example.model.SignSource
 import com.example.model.SignWord
 
+/**
+ * Main Sign Language Stage showing the high-resolution articulated studio character that matches
+ * the selected portrait in Settings 1:1 (Realistic Man/Woman & Pixar-3D Man/Woman).
+ */
 @Composable
 fun SignAvatar3DStage(
     activeSign: SignWord,
@@ -76,41 +75,18 @@ fun SignAvatar3DStage(
         )
     }
 
-    val renderState = remember { SignGlRenderState() }
-    val glRenderer = remember { SignGlRenderer(renderState) }
-
-    // Synchronize Compose state directly to GL render thread
-    SideEffect {
-        renderState.activeSign = activeSign
-        renderState.progress = progress
-        renderState.settings = settings
-        renderState.cameraPreset = cameraPreset
-    }
+    var dragYawOffset by remember { mutableFloatStateOf(0f) }
+    var dragPitchOffset by remember { mutableFloatStateOf(0f) }
+    var pinchZoomFactor by remember { mutableFloatStateOf(1.0f) }
 
     LaunchedEffect(cameraPreset) {
-        renderState.dragYawOffset = 0f
-        renderState.dragPitchOffset = 0f
-        renderState.pinchZoomFactor = 1.0f
+        dragYawOffset = 0f
+        dragPitchOffset = 0f
+        pinchZoomFactor = 1.0f
     }
 
     val sampledKeyframe = remember(activeSign, progress) {
         SignMath3D.sampleKeyframes(activeSign.keyframes, progress)
-    }
-
-    val glViewRef = remember { arrayOfNulls<GLSurfaceView>(1) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> glViewRef[0]?.onResume()
-                Lifecycle.Event.ON_PAUSE -> glViewRef[0]?.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
     }
 
     val stageDescription = stringResource(R.string.avatar_stage_cd)
@@ -133,39 +109,37 @@ fun SignAvatar3DStage(
             .semantics { contentDescription = stageDescription }
             .testTag("avatar_3d_stage"),
     ) {
-        AndroidView(
-            factory = { ctx ->
-                GLSurfaceView(ctx).apply {
-                    setEGLContextClientVersion(2)
-                    setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                    preserveEGLContextOnPause = true
-                    setRenderer(glRenderer)
-                    renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                    glViewRef[0] = this
-                }
-            },
+        StudioCharacterStage(
+            activeSign = activeSign,
+            progress = progress,
+            settings = settings,
+            palette = palette,
+            cameraPreset = cameraPreset,
+            dragYawOffset = dragYawOffset,
+            dragPitchOffset = dragPitchOffset,
+            pinchZoomFactor = pinchZoomFactor,
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Transparent gesture overlay capturing 1-finger orbit, 2-finger pinch-zoom, double-tap reset
+        // Transparent gesture overlay capturing 1-finger parallax orbit, 2-finger pinch-zoom, double-tap reset
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        renderState.dragYawOffset = (renderState.dragYawOffset - pan.x * 0.30f).coerceIn(-120f, 120f)
-                        renderState.dragPitchOffset = (renderState.dragPitchOffset + pan.y * 0.20f).coerceIn(-22f, 34f)
+                        dragYawOffset = (dragYawOffset - pan.x * 0.26f).coerceIn(-90f, 90f)
+                        dragPitchOffset = (dragPitchOffset + pan.y * 0.18f).coerceIn(-22f, 28f)
                         if (zoom != 1f) {
-                            renderState.pinchZoomFactor = (renderState.pinchZoomFactor * zoom).coerceIn(0.72f, 2.2f)
+                            pinchZoomFactor = (pinchZoomFactor * zoom).coerceIn(0.76f, 2.3f)
                         }
                     }
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = {
-                            renderState.dragYawOffset = 0f
-                            renderState.dragPitchOffset = 0f
-                            renderState.pinchZoomFactor = 1.0f
+                            dragYawOffset = 0f
+                            dragPitchOffset = 0f
+                            pinchZoomFactor = 1.0f
                             onResetCamera()
                         }
                     )
@@ -224,9 +198,9 @@ fun SignAvatar3DStage(
 
                 IconButton(
                     onClick = {
-                        renderState.dragYawOffset = 0f
-                        renderState.dragPitchOffset = 0f
-                        renderState.pinchZoomFactor = 1.0f
+                        dragYawOffset = 0f
+                        dragPitchOffset = 0f
+                        pinchZoomFactor = 1.0f
                         onResetCamera()
                     },
                     modifier = Modifier
@@ -307,7 +281,7 @@ fun SignAvatar3DStage(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "چرخش ۳۶۰° و زوم",
+                            text = "نمای عمق و زوم",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.85f),
                         )
