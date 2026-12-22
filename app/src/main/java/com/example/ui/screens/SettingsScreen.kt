@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ColorLens
@@ -37,19 +38,30 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -71,12 +83,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.data.PlayUpdateUiState
+import com.example.data.TtsUiState
+import com.example.data.formatBytesFa
 import com.example.engine3d.SignAvatar3DStage
 import com.example.model.AppAccentTheme
 import com.example.model.AppSettings
 import com.example.model.AvatarHeadStyle
 import com.example.model.AvatarOutfitTheme
 import com.example.model.CameraPreset
+import com.example.model.CharacterGender
+import com.example.model.CharacterPreset
+import com.example.model.CharacterRenderPipeline
+import com.example.model.CharacterVisualStyle
 import com.example.model.EyeColor
 import com.example.model.HairColor
 import com.example.model.LightingMood
@@ -84,6 +103,8 @@ import com.example.model.SignWord
 import com.example.model.SkinTone
 import com.example.model.StudioBackdropStyle
 import com.example.model.TextScaleOption
+import com.example.model.TtsMode
+import com.example.ui.components.CharacterPresetGallery
 import kotlin.math.roundToInt
 
 @Composable
@@ -96,6 +117,7 @@ fun SettingsScreen(
     onAppAccentChanged: (AppAccentTheme) -> Unit,
     onTextScaleChanged: (TextScaleOption) -> Unit,
     onSpeedChanged: (Float) -> Unit,
+    onAnimationSmoothnessChanged: (Float) -> Unit,
     onLoopChanged: (Boolean) -> Unit,
     onMirrorModeChanged: (Boolean) -> Unit,
     onMotionTrailsChanged: (Boolean) -> Unit,
@@ -103,6 +125,25 @@ fun SettingsScreen(
     onStudioGridChanged: (Boolean) -> Unit,
     onHudLabelsChanged: (Boolean) -> Unit,
     onHighQualityChanged: (Boolean) -> Unit,
+    onSelectCharacterPreset: (CharacterPreset) -> Unit,
+    onCharacterGenderChanged: (CharacterGender) -> Unit,
+    onCharacterStyleChanged: (CharacterVisualStyle) -> Unit,
+    onRenderPipelineChanged: (CharacterRenderPipeline) -> Unit,
+    ttsState: TtsUiState,
+    onTtsModeChanged: (TtsMode) -> Unit,
+    onTtsAutoSpeakChanged: (Boolean) -> Unit,
+    onTtsSpeechRateChanged: (Float) -> Unit,
+    onTestSpeakPersian: () -> Unit,
+    onStopSpeaking: () -> Unit,
+    playUpdateState: PlayUpdateUiState,
+    onAutoCheckPlayUpdatesChanged: (Boolean) -> Unit,
+    onCheckPlayUpdates: () -> Unit,
+    onStartPlayUpdate: () -> Unit,
+    onCompletePlayUpdate: () -> Unit,
+    onCameraFrontDefaultChanged: (Boolean) -> Unit,
+    onCameraAutoScanIntervalChanged: (Int) -> Unit,
+    onVideoMaxKeyframesChanged: (Int) -> Unit,
+    onOpenCameraGallery: () -> Unit,
     onOutfitThemeChanged: (AvatarOutfitTheme) -> Unit,
     onSkinToneChanged: (SkinTone) -> Unit,
     onHairColorChanged: (HairColor) -> Unit,
@@ -145,6 +186,7 @@ fun SettingsScreen(
                     onAppAccentChanged = onAppAccentChanged,
                     onTextScaleChanged = onTextScaleChanged,
                     onSpeedChanged = onSpeedChanged,
+                    onAnimationSmoothnessChanged = onAnimationSmoothnessChanged,
                     onLoopChanged = onLoopChanged,
                     onMirrorModeChanged = onMirrorModeChanged,
                     onMotionTrailsChanged = onMotionTrailsChanged,
@@ -152,6 +194,25 @@ fun SettingsScreen(
                     onStudioGridChanged = onStudioGridChanged,
                     onHudLabelsChanged = onHudLabelsChanged,
                     onHighQualityChanged = onHighQualityChanged,
+                    onSelectCharacterPreset = onSelectCharacterPreset,
+                    onCharacterGenderChanged = onCharacterGenderChanged,
+                    onCharacterStyleChanged = onCharacterStyleChanged,
+                    onRenderPipelineChanged = onRenderPipelineChanged,
+                    ttsState = ttsState,
+                    onTtsModeChanged = onTtsModeChanged,
+                    onTtsAutoSpeakChanged = onTtsAutoSpeakChanged,
+                    onTtsSpeechRateChanged = onTtsSpeechRateChanged,
+                    onTestSpeakPersian = onTestSpeakPersian,
+                    onStopSpeaking = onStopSpeaking,
+                    playUpdateState = playUpdateState,
+                    onAutoCheckPlayUpdatesChanged = onAutoCheckPlayUpdatesChanged,
+                    onCheckPlayUpdates = onCheckPlayUpdates,
+                    onStartPlayUpdate = onStartPlayUpdate,
+                    onCompletePlayUpdate = onCompletePlayUpdate,
+                    onCameraFrontDefaultChanged = onCameraFrontDefaultChanged,
+                    onCameraAutoScanIntervalChanged = onCameraAutoScanIntervalChanged,
+                    onVideoMaxKeyframesChanged = onVideoMaxKeyframesChanged,
+                    onOpenCameraGallery = onOpenCameraGallery,
                     onOutfitThemeChanged = onOutfitThemeChanged,
                     onSkinToneChanged = onSkinToneChanged,
                     onHairColorChanged = onHairColorChanged,
@@ -199,6 +260,7 @@ fun SettingsScreen(
                     onAppAccentChanged = onAppAccentChanged,
                     onTextScaleChanged = onTextScaleChanged,
                     onSpeedChanged = onSpeedChanged,
+                    onAnimationSmoothnessChanged = onAnimationSmoothnessChanged,
                     onLoopChanged = onLoopChanged,
                     onMirrorModeChanged = onMirrorModeChanged,
                     onMotionTrailsChanged = onMotionTrailsChanged,
@@ -206,6 +268,25 @@ fun SettingsScreen(
                     onStudioGridChanged = onStudioGridChanged,
                     onHudLabelsChanged = onHudLabelsChanged,
                     onHighQualityChanged = onHighQualityChanged,
+                    onSelectCharacterPreset = onSelectCharacterPreset,
+                    onCharacterGenderChanged = onCharacterGenderChanged,
+                    onCharacterStyleChanged = onCharacterStyleChanged,
+                    onRenderPipelineChanged = onRenderPipelineChanged,
+                    ttsState = ttsState,
+                    onTtsModeChanged = onTtsModeChanged,
+                    onTtsAutoSpeakChanged = onTtsAutoSpeakChanged,
+                    onTtsSpeechRateChanged = onTtsSpeechRateChanged,
+                    onTestSpeakPersian = onTestSpeakPersian,
+                    onStopSpeaking = onStopSpeaking,
+                    playUpdateState = playUpdateState,
+                    onAutoCheckPlayUpdatesChanged = onAutoCheckPlayUpdatesChanged,
+                    onCheckPlayUpdates = onCheckPlayUpdates,
+                    onStartPlayUpdate = onStartPlayUpdate,
+                    onCompletePlayUpdate = onCompletePlayUpdate,
+                    onCameraFrontDefaultChanged = onCameraFrontDefaultChanged,
+                    onCameraAutoScanIntervalChanged = onCameraAutoScanIntervalChanged,
+                    onVideoMaxKeyframesChanged = onVideoMaxKeyframesChanged,
+                    onOpenCameraGallery = onOpenCameraGallery,
                     onOutfitThemeChanged = onOutfitThemeChanged,
                     onSkinToneChanged = onSkinToneChanged,
                     onHairColorChanged = onHairColorChanged,
@@ -239,6 +320,7 @@ private fun SettingsControlsList(
     onAppAccentChanged: (AppAccentTheme) -> Unit,
     onTextScaleChanged: (TextScaleOption) -> Unit,
     onSpeedChanged: (Float) -> Unit,
+    onAnimationSmoothnessChanged: (Float) -> Unit,
     onLoopChanged: (Boolean) -> Unit,
     onMirrorModeChanged: (Boolean) -> Unit,
     onMotionTrailsChanged: (Boolean) -> Unit,
@@ -246,6 +328,25 @@ private fun SettingsControlsList(
     onStudioGridChanged: (Boolean) -> Unit,
     onHudLabelsChanged: (Boolean) -> Unit,
     onHighQualityChanged: (Boolean) -> Unit,
+    onSelectCharacterPreset: (CharacterPreset) -> Unit,
+    onCharacterGenderChanged: (CharacterGender) -> Unit,
+    onCharacterStyleChanged: (CharacterVisualStyle) -> Unit,
+    onRenderPipelineChanged: (CharacterRenderPipeline) -> Unit,
+    ttsState: TtsUiState,
+    onTtsModeChanged: (TtsMode) -> Unit,
+    onTtsAutoSpeakChanged: (Boolean) -> Unit,
+    onTtsSpeechRateChanged: (Float) -> Unit,
+    onTestSpeakPersian: () -> Unit,
+    onStopSpeaking: () -> Unit,
+    playUpdateState: PlayUpdateUiState,
+    onAutoCheckPlayUpdatesChanged: (Boolean) -> Unit,
+    onCheckPlayUpdates: () -> Unit,
+    onStartPlayUpdate: () -> Unit,
+    onCompletePlayUpdate: () -> Unit,
+    onCameraFrontDefaultChanged: (Boolean) -> Unit,
+    onCameraAutoScanIntervalChanged: (Int) -> Unit,
+    onVideoMaxKeyframesChanged: (Int) -> Unit,
+    onOpenCameraGallery: () -> Unit,
     onOutfitThemeChanged: (AvatarOutfitTheme) -> Unit,
     onSkinToneChanged: (SkinTone) -> Unit,
     onHairColorChanged: (HairColor) -> Unit,
@@ -283,7 +384,7 @@ private fun SettingsControlsList(
                         )
                     }
                     Text(
-                        text = "هر تغییر بلافاصله روی مدل انسانی سه‌بعدی بالا و ظاهر کل برنامه اعمال می‌شود (نسخه ${BuildConfig.VERSION_NAME})",
+                        text = "دوربین و گالری هوشمند، کاراکتر، شیدر MetaHuman/HDRP، نرمی حرکت، صوت فارسی و آپدیت کم‌حجم گوگل پلی (نسخه ${BuildConfig.VERSION_NAME})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -309,6 +410,128 @@ private fun SettingsControlsList(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
+                    }
+                }
+            }
+
+            // 0. 4-Character Dual-Style Gallery Card
+            item {
+                SettingsCard(title = "انتخاب کاراکتر سه‌بعدی (انسانی واقعی / انیمیشنی ۳D)") {
+                    CharacterPresetGallery(
+                        selectedGender = settings.characterGender,
+                        selectedStyle = settings.characterStyle,
+                        onSelectPreset = onSelectCharacterPreset,
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel(Icons.Rounded.People, "جنسیت کاراکتر")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CharacterGender.entries.forEach { gender ->
+                                FilterChip(
+                                    selected = settings.characterGender == gender,
+                                    onClick = { onCharacterGenderChanged(gender) },
+                                    label = { Text(gender.labelFa, style = MaterialTheme.typography.labelMedium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    modifier = Modifier.testTag("gender_${gender.name.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel(Icons.Rounded.Style, "سبک گرافیکی مدل")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CharacterVisualStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = settings.characterStyle == style,
+                                    onClick = { onCharacterStyleChanged(style) },
+                                    label = { Text(style.labelFa, style = MaterialTheme.typography.labelMedium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                                    ),
+                                    modifier = Modifier.testTag("visual_style_${style.name.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 0.5 Character Render Shader Pipeline Card (Honest GPU Shader Profiles inspired by UE5 MetaHuman & Unity HDRP)
+            item {
+                SettingsCard(title = "موتور و پروفایل رندر گرافیکی کاراکترها") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CharacterRenderPipeline.entries.forEach { pipeline ->
+                            val selected = settings.renderPipeline == pipeline
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                    },
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onRenderPipelineChanged(pipeline) }
+                                    .testTag("pipeline_${pipeline.name.lowercase()}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.HighQuality,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = pipeline.labelFa,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = pipeline.subtitleFa,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "نکته فنی: هسته‌های سنگین بومی Unreal Engine و Unity به‌طور مستقیم در این برنامه اندرویدی سبک قابل تعبیه نیستند؛ بنابراین پروفایل‌های واقعی GLSL روی موتور OpenGL ES 2.0 پیاده‌سازی شده‌اند تا سبک نورپردازی، پوست SSS، بازتاب دوقلوی مو و رنگ‌بندی ACES MetaHuman و HDRP را تنها روی کاراکترها شبیه‌سازی کنند.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     }
                 }
             }
@@ -579,7 +802,7 @@ private fun SettingsControlsList(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SectionLabel(Icons.Rounded.Speed, "سرعت اجرای پیش‌فرض")
+                            SectionLabel(Icons.Rounded.Speed, "سرعت اجرای انیمیشن")
                             Text(
                                 text = "${((settings.playbackSpeed * 100).roundToInt() / 100f)}×",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -589,13 +812,396 @@ private fun SettingsControlsList(
                         Slider(
                             value = settings.playbackSpeed,
                             onValueChange = onSpeedChanged,
-                            valueRange = 0.4f..1.6f,
-                            steps = 5,
+                            valueRange = 0.3f..1.4f,
+                            steps = 10,
                             modifier = Modifier.testTag("setting_playback_speed"),
                         )
                     }
 
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel(Icons.Rounded.Timeline, "نرمی و اینرسی حرکت دست‌ها")
+                            Text(
+                                text = "${(settings.animationSmoothness * 100).roundToInt()}٪",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = settings.animationSmoothness,
+                            onValueChange = onAnimationSmoothnessChanged,
+                            valueRange = 0.5f..1.5f,
+                            modifier = Modifier.testTag("setting_anim_smoothness"),
+                        )
+                    }
+
                     SettingToggleRow(Icons.Rounded.Repeat, "تکرار خودکار انیمیشن", "پخش پیوسته پس از پایان هر واژه یا جمله", settings.loopEnabled, onLoopChanged, "setting_loop")
+                }
+            }
+
+            // 3.5 Persian Online & Offline TTS Card
+            item {
+                SettingsCard(title = "خوانش صوتی فارسی (TTS آنلاین و آفلاین)") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TtsMode.entries.forEach { mode ->
+                            val selected = settings.ttsMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onTtsModeChanged(mode) }
+                                    .testTag("setting_tts_${mode.name.lowercase()}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.RecordVoiceOver,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = mode.labelFa,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = mode.subtitleFa,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingToggleRow(
+                        icon = Icons.Rounded.VolumeUp,
+                        title = "خوانش خودکار پس از ترجمه",
+                        subtitle = "بلافاصله پس از وارد کردن کلمه یا جمله، تلفظ فارسی پخش می‌شود",
+                        checked = settings.ttsAutoSpeak,
+                        onCheckedChange = onTtsAutoSpeakChanged,
+                        tag = "setting_tts_auto_speak",
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel(Icons.Rounded.Speed, "سرعت خوانش فارسی")
+                            Text(
+                                text = "${((settings.ttsSpeechRate * 100).roundToInt() / 100f)}×",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                        Slider(
+                            value = settings.ttsSpeechRate,
+                            onValueChange = onTtsSpeechRateChanged,
+                            valueRange = 0.6f..1.3f,
+                            modifier = Modifier.testTag("setting_tts_rate"),
+                        )
+                    }
+
+                    val isBusy = ttsState is TtsUiState.Speaking || ttsState is TtsUiState.Synthesizing
+                    OutlinedButton(
+                        onClick = if (isBusy) onStopSpeaking else onTestSpeakPersian,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("test_tts_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (isBusy) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            when (ttsState) {
+                                is TtsUiState.Synthesizing -> "در حال تولید صدا..."
+                                is TtsUiState.Speaking -> "توقف پخش صوتی"
+                                else -> "آزمایش خوانش فارسی (${settings.ttsMode.shortBadgeFa})"
+                            }
+                        )
+                    }
+
+                    if (ttsState is TtsUiState.Error) {
+                        Text(
+                            text = ttsState.messageFa,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            // 3.7 Google Play Lightweight In-App Updates Card
+            item {
+                SettingsCard(title = "آپدیت کم‌حجم گوگل پلی (In-App Update)") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SectionLabel(Icons.Rounded.SystemUpdate, "نسخه فعلی نصب‌شده")
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(50.dp),
+                        ) {
+                            Text(
+                                text = "نسخه ${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "به‌کمک ساختار App Bundle و آپدیت منعطف Google Play، در نسخه‌های منتشرشده فقط بخش‌های تغییرکرده به‌صورت کم‌حجم و در پس‌زمینه بدون خروج از برنامه دانلود می‌شوند.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    SettingToggleRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "بررسی خودکار هنگام باز شدن برنامه",
+                        subtitle = "اعلام آرام در صورت وجود آپدیت کم‌حجم جدید در گوگل پلی",
+                        checked = settings.autoCheckPlayUpdates,
+                        onCheckedChange = onAutoCheckPlayUpdatesChanged,
+                        tag = "setting_auto_check_play_updates",
+                    )
+
+                    when (playUpdateState) {
+                        is PlayUpdateUiState.Checking -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = "در حال بررسی آخرین نسخه در گوگل پلی...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        is PlayUpdateUiState.UpToDate -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "برنامه به‌روز است (نسخه ${playUpdateState.currentVersionName} • کد ${playUpdateState.currentVersionCode}).",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        is PlayUpdateUiState.Available -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "آپدیت کم‌حجم جدید در دسترس است (کد نسخه ${playUpdateState.availableVersionCode}).",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Button(
+                                        onClick = onStartPlayUpdate,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_start_update_button"),
+                                    ) {
+                                        Text("دانلود آپدیت کم‌حجم در پس‌زمینه")
+                                    }
+                                }
+                            }
+                        }
+                        is PlayUpdateUiState.Downloading -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val pct = (playUpdateState.progressFraction * 100).toInt()
+                                Text(
+                                    text = if (playUpdateState.totalBytesToDownload > 0L) {
+                                        "در حال دانلود: $pct٪ (${formatBytesFa(playUpdateState.bytesDownloaded)} از ${formatBytesFa(playUpdateState.totalBytesToDownload)})"
+                                    } else {
+                                        "در حال دانلود آپدیت از گوگل پلی..."
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                if (playUpdateState.totalBytesToDownload > 0L) {
+                                    LinearProgressIndicator(
+                                        progress = { playUpdateState.progressFraction },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        is PlayUpdateUiState.Downloaded -> {
+                            Button(
+                                onClick = onCompletePlayUpdate,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_install_update_button"),
+                            ) {
+                                Text("نصب آپدیت دانلودشده و راه‌اندازی مجدد")
+                            }
+                        }
+                        is PlayUpdateUiState.Installed -> {
+                            Text(
+                                text = "آپدیت با موفقیت نصب شد.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        is PlayUpdateUiState.Unavailable -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = playUpdateState.reasonFa,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+                        is PlayUpdateUiState.Error -> {
+                            Text(
+                                text = playUpdateState.messageFa,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        PlayUpdateUiState.Idle -> Unit
+                    }
+
+                    OutlinedButton(
+                        onClick = onCheckPlayUpdates,
+                        enabled = playUpdateState !is PlayUpdateUiState.Checking && playUpdateState !is PlayUpdateUiState.Downloading,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("check_play_update_button"),
+                    ) {
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("بررسی آپدیت کم‌حجم گوگل پلی")
+                    }
+                }
+            }
+
+            // 3.5. AI Vision Camera & Gallery Recognition
+            item {
+                SettingsCard(title = "تشخیص دوربین و گالری (بینایی هوش مصنوعی)") {
+                    Text(
+                        text = "تنظیمات پیش‌فرض تشخیص زنده حرکات چهره، دست و بدن با دوربین و تحلیل عکس و فیلم از گالری (با انتخابگر امن اندروید و بدون مجوز دسترسی به حافظه).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("شروع پیش‌فرض با دوربین جلو (سلفی)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "مناسب تمرین روبه‌روی دوربین؛ در حین اجرا هم قابل جابه‌جایی است.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = settings.cameraFrontDefault,
+                            onCheckedChange = onCameraFrontDefaultChanged,
+                            modifier = Modifier.testTag("camera_front_default_switch"),
+                        )
+                    }
+
+                    SectionLabel(Icons.Rounded.Timer, "بازه اسکن خودکار دوربین زنده")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(3, 4, 6, 8).forEach { seconds ->
+                            val selected = settings.cameraAutoScanIntervalSec == seconds
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onCameraAutoScanIntervalChanged(seconds) },
+                                label = { Text("هر $seconds ثانیه") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                modifier = Modifier.testTag("autoscan_interval_${seconds}s"),
+                            )
+                        }
+                    }
+
+                    SectionLabel(Icons.Rounded.PhotoLibrary, "تعداد فریم کلیدی برای ترجمه فیلم‌های گالری")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(4, 6, 8).forEach { count ->
+                            val selected = settings.videoMaxKeyframes == count
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onVideoMaxKeyframesChanged(count) },
+                                label = { Text("$count فریم") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ),
+                                modifier = Modifier.testTag("video_keyframes_$count"),
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = onOpenCameraGallery,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_open_camera_gallery_button"),
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("باز کردن دوربین و گالری هوشمند")
+                    }
                 }
             }
 

@@ -301,6 +301,71 @@ enum class TextScaleOption(val labelFa: String, val factor: Float) {
     XLARGE("خیلی بزرگ", 1.24f),
 }
 
+enum class CharacterGender(val labelFa: String) {
+    MALE("مرد"),
+    FEMALE("زن"),
+}
+
+enum class CharacterVisualStyle(val labelFa: String) {
+    REALISTIC("انسانی واقعی"),
+    ANIMATED_PIXAR("انیمیشنی ۳D"),
+}
+
+enum class CharacterPreset(
+    val labelFa: String,
+    val subtitleFa: String,
+    val gender: CharacterGender,
+    val style: CharacterVisualStyle,
+) {
+    MALE_REALISTIC("مرد واقعی", "استودیویی • ریش کوتاه و فید", CharacterGender.MALE, CharacterVisualStyle.REALISTIC),
+    FEMALE_REALISTIC("زن واقعی", "ایرانی • شال و چهره طبیعی", CharacterGender.FEMALE, CharacterVisualStyle.REALISTIC),
+    MALE_ANIMATED("مرد انیمیشنی", "پیکساری • موی موج‌دار و درشت‌چشم", CharacterGender.MALE, CharacterVisualStyle.ANIMATED_PIXAR),
+    FEMALE_ANIMATED("زن انیمیشنی", "پیکساری • گوجه بالا و مژه‌دار", CharacterGender.FEMALE, CharacterVisualStyle.ANIMATED_PIXAR),
+}
+
+enum class CharacterRenderPipeline(
+    val labelFa: String,
+    val shortBadgeFa: String,
+    val subtitleFa: String,
+    val shaderId: Int,
+) {
+    STANDARD_GL(
+        labelFa = "OpenGL استاندارد",
+        shortBadgeFa = "GL استاندارد",
+        subtitleFa = "تعادل رنگ طبیعی، نور ملایم و مصرف باتری پایین",
+        shaderId = 0,
+    ),
+    UNREAL_METAHUMAN(
+        labelFa = "شیدر MetaHuman (سبک Unreal)",
+        shortBadgeFa = "Unreal شیدر",
+        subtitleFa = "پوست SSS عمیق، منافذ دقیق، بازتاب دوقلوی مو و کنتراست سینمایی ACES",
+        shaderId = 1,
+    ),
+    UNITY_HDRP(
+        labelFa = "شیدر HDRP (سبک Unity)",
+        shortBadgeFa = "Unity شیدر",
+        subtitleFa = "نور لبه‌ای شفاف، چشم درخشان، سایه نرم و رنگ‌بندی تمیز استودیویی",
+        shaderId = 2,
+    ),
+}
+
+enum class TtsMode(
+    val labelFa: String,
+    val shortBadgeFa: String,
+    val subtitleFa: String,
+) {
+    OFFLINE(
+        labelFa = "TTS آفلاین (موتور دستگاه)",
+        shortBadgeFa = "صوت آفلاین",
+        subtitleFa = "بدون نیاز به اینترنت؛ از صدای فارسی نصب‌شده روی گوشی استفاده می‌کند",
+    ),
+    ONLINE(
+        labelFa = "TTS آنلاین (هوش مصنوعی Gemini)",
+        shortBadgeFa = "صوت آنلاین",
+        subtitleFa = "تلفظ طبیعی و زنده فارسی معیار با مدل gemini-3.1-flash-tts-preview",
+    ),
+}
+
 enum class AvatarHeadStyle(val labelFa: String) {
     SHORT_MODERN("مو کوتاه مدرن"),
     WAVY_CLASSIC("مو حالت‌دار کلاسیک"),
@@ -330,7 +395,8 @@ data class AppSettings(
     val darkTheme: Boolean = false,
     val appAccentTheme: AppAccentTheme = AppAccentTheme.TURQUOISE,
     val textScale: TextScaleOption = TextScaleOption.NORMAL,
-    val playbackSpeed: Float = 1.0f,
+    val playbackSpeed: Float = 0.75f,
+    val animationSmoothness: Float = 1.0f,
     val loopEnabled: Boolean = true,
     val mirrorMode: Boolean = false,
     val showMotionTrails: Boolean = true,
@@ -338,6 +404,16 @@ data class AppSettings(
     val showStudioGrid: Boolean = true,
     val showHudLabels: Boolean = true,
     val highQualityShading: Boolean = true,
+    val ttsMode: TtsMode = TtsMode.ONLINE,
+    val ttsAutoSpeak: Boolean = false,
+    val ttsSpeechRate: Float = 0.90f,
+    val autoCheckPlayUpdates: Boolean = true,
+    val cameraFrontDefault: Boolean = false,
+    val cameraAutoScanIntervalSec: Int = 4,
+    val videoMaxKeyframes: Int = 6,
+    val characterGender: CharacterGender = CharacterGender.MALE,
+    val characterStyle: CharacterVisualStyle = CharacterVisualStyle.REALISTIC,
+    val renderPipeline: CharacterRenderPipeline = CharacterRenderPipeline.UNREAL_METAHUMAN,
     val outfitTheme: AvatarOutfitTheme = AvatarOutfitTheme.TURQUOISE_STUDIO,
     val skinTone: SkinTone = SkinTone.GOLDEN_OLIVE,
     val hairColor: HairColor = HairColor.ESPRESSO_BLACK,

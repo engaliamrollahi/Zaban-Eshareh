@@ -29,19 +29,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -74,12 +78,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.TtsUiState
 import com.example.engine3d.SignAvatar3DStage
 import com.example.model.AppSettings
 import com.example.model.CameraPreset
+import com.example.model.CharacterPreset
+import com.example.model.CharacterRenderPipeline
 import com.example.model.SignSource
+import com.example.model.TtsMode
 import com.example.ui.SignStageState
 import com.example.ui.TranslationUiState
+import com.example.ui.components.CharacterQuickStrip
 
 @Composable
 fun TranslatorScreen(
@@ -97,6 +106,14 @@ fun TranslatorScreen(
     onSpeedChanged: (Float) -> Unit,
     onCameraPreset: (CameraPreset) -> Unit,
     onResetCamera: () -> Unit,
+    onSelectCharacterPreset: (CharacterPreset) -> Unit,
+    onRenderPipelineChanged: (CharacterRenderPipeline) -> Unit,
+    ttsState: TtsUiState,
+    onToggleSpeak: () -> Unit,
+    onTtsModeChanged: (TtsMode) -> Unit,
+    onDismissTtsError: () -> Unit,
+    onOpenCamera: () -> Unit,
+    onOpenGallery: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activeSign = state.activeSign
@@ -136,6 +153,14 @@ fun TranslatorScreen(
                     onToggleLoop = onToggleLoop,
                     onSpeedChanged = onSpeedChanged,
                     onCameraPreset = onCameraPreset,
+                    onSelectCharacterPreset = onSelectCharacterPreset,
+                    onRenderPipelineChanged = onRenderPipelineChanged,
+                    ttsState = ttsState,
+                    onToggleSpeak = onToggleSpeak,
+                    onTtsModeChanged = onTtsModeChanged,
+                    onDismissTtsError = onDismissTtsError,
+                    onOpenCamera = onOpenCamera,
+                    onOpenGallery = onOpenGallery,
                     modifier = Modifier
                         .weight(0.95f)
                         .fillMaxHeight(),
@@ -161,7 +186,7 @@ fun TranslatorScreen(
                         shape = RoundedCornerShape(50.dp),
                     ) {
                         Text(
-                            text = "نسخه ${BuildConfig.VERSION_NAME} • موتور OpenGL",
+                            text = "نسخه ${BuildConfig.VERSION_NAME} • ${settings.renderPipeline.shortBadgeFa}",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -199,6 +224,14 @@ fun TranslatorScreen(
                     onToggleLoop = onToggleLoop,
                     onSpeedChanged = onSpeedChanged,
                     onCameraPreset = onCameraPreset,
+                    onSelectCharacterPreset = onSelectCharacterPreset,
+                    onRenderPipelineChanged = onRenderPipelineChanged,
+                    ttsState = ttsState,
+                    onToggleSpeak = onToggleSpeak,
+                    onTtsModeChanged = onTtsModeChanged,
+                    onDismissTtsError = onDismissTtsError,
+                    onOpenCamera = onOpenCamera,
+                    onOpenGallery = onOpenGallery,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(0.50f),
@@ -223,6 +256,14 @@ private fun TranslatorControlDeck(
     onToggleLoop: (Boolean) -> Unit,
     onSpeedChanged: (Float) -> Unit,
     onCameraPreset: (CameraPreset) -> Unit,
+    onSelectCharacterPreset: (CharacterPreset) -> Unit,
+    onRenderPipelineChanged: (CharacterRenderPipeline) -> Unit,
+    ttsState: TtsUiState,
+    onToggleSpeak: () -> Unit,
+    onTtsModeChanged: (TtsMode) -> Unit,
+    onDismissTtsError: () -> Unit,
+    onOpenCamera: () -> Unit,
+    onOpenGallery: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -236,6 +277,126 @@ private fun TranslatorControlDeck(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Instant Live Camera & Gallery Sign-to-Persian Launcher Row
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onOpenCamera,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("open_live_camera_button"),
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("دوربین زنده", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenGallery,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("open_gallery_button"),
+                    ) {
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("گالری عکس/فیلم", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            // Instant 4-Character Quick Switcher (Male/Female × Realistic/Animated)
+            item {
+                CharacterQuickStrip(
+                    selectedGender = settings.characterGender,
+                    selectedStyle = settings.characterStyle,
+                    onSelectPreset = onSelectCharacterPreset,
+                )
+            }
+
+            // Instant Character Render Shader Profile + Online/Offline Persian TTS Mode Strip
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CharacterRenderPipeline.entries.forEach { pipeline ->
+                        val selected = settings.renderPipeline == pipeline
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onRenderPipelineChanged(pipeline) },
+                            label = {
+                                Text(
+                                    text = pipeline.shortBadgeFa,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                            ),
+                            modifier = Modifier.testTag("quick_pipeline_${pipeline.name.lowercase()}"),
+                        )
+                    }
+                    TtsMode.entries.forEach { mode ->
+                        val selected = settings.ttsMode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onTtsModeChanged(mode) },
+                            label = {
+                                Text(
+                                    text = mode.shortBadgeFa,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                            modifier = Modifier.testTag("quick_tts_${mode.name.lowercase()}"),
+                        )
+                    }
+                }
+            }
+
+            // Inline TTS Status / Error feedback banner
+            item {
+                AnimatedVisibility(visible = ttsState is TtsUiState.Error) {
+                    val err = ttsState as? TtsUiState.Error
+                    if (err != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = err.messageFa,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = onDismissTtsError) {
+                                    Icon(Icons.Rounded.Clear, contentDescription = "بستن", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Compact Transport + Scrubber + Camera Strip right under 3D viewport
             item {
                 Card(
@@ -317,6 +478,30 @@ private fun TranslatorControlDeck(
                             IconButton(onClick = onReplay, modifier = Modifier.testTag("replay_button")) {
                                 Icon(imageVector = Icons.Rounded.Replay, contentDescription = stringResource(R.string.replay_cd), modifier = Modifier.size(20.dp))
                             }
+                            IconButton(
+                                onClick = onToggleSpeak,
+                                modifier = Modifier.testTag("tts_speak_button"),
+                            ) {
+                                when (ttsState) {
+                                    is TtsUiState.Synthesizing -> CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    is TtsUiState.Speaking -> Icon(
+                                        imageVector = Icons.Rounded.Stop,
+                                        contentDescription = "توقف خوانش صوتی",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    else -> Icon(
+                                        imageVector = Icons.Rounded.VolumeUp,
+                                        contentDescription = "خواندن صوتی فارسی (${settings.ttsMode.shortBadgeFa})",
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.weight(1f))
                             Text(
                                 text = "${settings.playbackSpeed}×",
@@ -358,7 +543,7 @@ private fun TranslatorControlDeck(
                                     label = { Text(preset.labelFa, style = MaterialTheme.typography.labelSmall) },
                                 )
                             }
-                            listOf(0.5f to "۰.۵×", 0.75f to "۰.۷۵×", 1.0f to "۱×", 1.25f to "۱.۲۵×").forEach { (spd, label) ->
+                            listOf(0.4f to "۰.۴×", 0.6f to "۰.۶×", 0.75f to "۰.۷۵×", 1.0f to "۱×").forEach { (spd, label) ->
                                 val selected = kotlin.math.abs(settings.playbackSpeed - spd) < 0.05f
                                 FilterChip(
                                     selected = selected,

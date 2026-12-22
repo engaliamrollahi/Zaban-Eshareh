@@ -97,7 +97,7 @@ fun SignAvatar3DStage(
         SignMath3D.sampleKeyframes(activeSign.keyframes, progress)
     }
 
-    var glViewRef = remember { arrayOfNulls<GLSurfaceView>(1) }
+    val glViewRef = remember { arrayOfNulls<GLSurfaceView>(1) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -258,16 +258,37 @@ fun SignAvatar3DStage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    color = Color(0xFF06131C).copy(alpha = 0.66f),
-                    shape = RoundedCornerShape(12.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = sampledKeyframe.expression.labelFa,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.warmAccent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+                    Surface(
+                        color = Color(0xFF06131C).copy(alpha = 0.66f),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text(
+                            text = sampledKeyframe.expression.labelFa,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.warmAccent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                    Surface(
+                        color = Color(0xFF06131C).copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.border(
+                            width = 0.8.dp,
+                            color = palette.rimGlow.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                    ) {
+                        Text(
+                            text = settings.renderPipeline.shortBadgeFa,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.rimGlow,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        )
+                    }
                 }
 
                 Surface(

@@ -20,9 +20,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -112,7 +116,7 @@ fun AboutScreen(
                                 }
                             }
                             Text(
-                                text = "استودیوی سه‌بعدی کاملاً شخصی‌سازی‌شده و مترجم هوشمند زبان اشاره ایرانی",
+                                text = "مترجم دوطرفه سه‌بعدی با تشخیص چهره، دست و بدن از دوربین و گالری عکس/فیلم",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.9f),
                             )
@@ -136,7 +140,7 @@ fun AboutScreen(
                             Text("درباره این برنامه", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                         }
                         Text(
-                            text = "در نسخه ۱.۳، تمرکز ویژه روی تجربه کاملاً شخصی‌سازی‌شده قرار گرفته است. اکنون می‌توانید چهره، رنگ مو، رنگ چشم، سبک پوشش یا شال استودیویی، پس‌زمینه، حالت آینه‌ای، شدت مسیر حرکت، پوسته رنگی برنامه و حتی اندازه نوشته‌ها را با پیش‌نمایش زنده مدل سه‌بعدی تنظیم کنید.",
+                            text = "نسخه ۱.۸ برنامه «زبان اشاره ناشنوایان» را به یک مترجم دوطرفه کامل تبدیل می‌کند: علاوه بر تبدیل متن فارسی به انیمیشن سه‌بعدی، اکنون با دوربین زنده (CameraX) و گالری عکس و فیلم (انتخابگر امن اندروید بدون دسترسی به حافظه)، حالت چهره، فرم دست‌ها و حرکت بدن شخص را تحلیل کرده و به کلمه یا جمله فارسی همراه با پخش صوتی و بازآفرینی سه‌بعدی ترجمه می‌کند.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -155,14 +159,34 @@ fun AboutScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "فناوری‌های گرافیکی و هوشمند",
+                            text = "فناوری‌های بینایی، گرافیک، صوت و به‌روزرسانی",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         AboutSpecRow(
+                            icon = Icons.Rounded.CameraAlt,
+                            title = "بینایی چندوجهی دوربین و گالری (CameraX 1.5.0 + Gemini Vision)",
+                            subtitle = "تحلیل همزمان چهره، شکل دست و حرکت بدن با ثبت تک‌فریم، عکاسی ۳ فریمی حرکت، اسکن خودکار پیوسته و استخراج خودکار ۴ تا ۸ فریم کلیدی از فیلم‌های گالری با Android Photo Picker.",
+                        )
+                        AboutSpecRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = "آپدیت کم‌حجم و منعطف گوگل پلی (App Update KTX 2.1.0)",
+                            subtitle = "دریافت نسخه‌های جدید از طریق دانلود پس‌زمینه (Flexible) و تفکیک هوشمند زبان/چگالی/معماری در App Bundle با نمایش زنده پیشرفت بر حسب مگابایت.",
+                        )
+                        AboutSpecRow(
+                            icon = Icons.Rounded.RecordVoiceOver,
+                            title = "خوانش صوتی فارسی پایدار (آنلاین Gemini + آفلاین Android)",
+                            subtitle = "پخش کامل جریان صوتی PCM بدون قطع‌شدگی، همگام‌سازی ایمن توقف در هر دو حالت آنلاین و آفلاین، و انتخاب صدای مرد/زن متناسب با کاراکتر.",
+                        )
+                        AboutSpecRow(
+                            icon = Icons.Rounded.Animation,
+                            title = "انیمیشن فوق‌نرم با منحنی Catmull-Rom و میرایی زنده",
+                            subtitle = "شتاب‌گیری C2 درجه ۵، مسیرهای قوسی طبیعی مچ، میرایی نمایی مستقل از نرخ فریم برای دست‌ها و دوربین و ریتم پایه ۱.۸۵× آرام‌تر.",
+                        )
+                        AboutSpecRow(
                             icon = Icons.Rounded.ViewInAr,
-                            title = "موتور سه‌بعدی OpenGL ES 2.0 + شیدر PBR/SSS",
-                            subtitle = "دارای Z-Buffer سخت‌افزاری، جمجمه و چهره مجسمه‌سازی‌شده، لب‌ها و پلک‌های متحرک، لوله‌های پوست‌دار پیوسته بازو و انگشتان، ناخن‌های براق، نگاشت رنگ سینمایی ACES Filmic و بافت میکرو-پوست و پارچه.",
+                            title = "۳ پروفایل شیدر سخت‌افزاری OpenGL ES 2.0",
+                            subtitle = "OpenGL استاندارد، شیدر MetaHuman (الهام از UE5 با ACES Filmic و SSS عمیق) و شیدر HDRP (الهام از Unity با نور لبه‌ای شفاف).",
                         )
                         AboutSpecRow(
                             icon = Icons.Rounded.AutoAwesome,
@@ -171,8 +195,8 @@ fun AboutScreen(
                         )
                         AboutSpecRow(
                             icon = Icons.Rounded.AccessibilityNew,
-                            title = "فراگیر، شخصی‌سازی‌پذیر و دسترس‌پذیر",
-                            subtitle = "۴ رنگ پوست، ۵ رنگ مو، ۴ رنگ عنبیه چشم، ۴ پس‌زمینه استودیو، ۴ تم رنگی رابط کاربری، ۴ اندازه فونت و حالت آینه‌ای برای تمرین راحت‌تر.",
+                            title = "۴ کاراکتر آماده + شخصی‌سازی کامل",
+                            subtitle = "مرد و زن در دو سبک واقعی و انیمیشنی پیکساری همراه با شخصی‌سازی رنگ پوست، مو، چشم، لباس، پس‌زمینه، تم و اندازه فونت.",
                         )
                     }
                 }
@@ -197,7 +221,7 @@ fun AboutScreen(
                             )
                         }
                         Text(
-                            text = "• افزودن پیش‌نمایش زنده سه‌بعدی بالای تب تنظیمات برای مشاهده آنی هر تغییر\n• شخصی‌سازی کامل ظاهر آواتار: رنگ مو و ابرو، رنگ عنبیه چشم، رنگ پوست، سبک مو/شال و رنگ لباس\n• افزودن ۴ سبک پس‌زمینه استودیو، حالت آینه‌ای برای تمرین و تنظیم شدت رد نورانی حرکت\n• افزودن تم رنگی پویا برای کل برنامه و مقیاس‌بندی اندازه فونت (کوچک تا خیلی بزرگ)\n• افزودن دکمه پاک‌سازی تاریخچه جست‌وجوها و رفع خطای بازنشانی زاویه دوربین در ابتدای پخش\n• به‌روزرسانی کامل تب‌های راهنما، تنظیمات، درباره ما و فایل README.md",
+                            text = "• افزودن صفحه کامل «دوربین زنده و گالری عکس/فیلم» برای تشخیص کلمات و جملات از چهره، دست و حرکت بدن با CameraX 1.5.0 و Gemini Vision\n• پشتیبانی از ثبت تک‌فریم، عکاسی ۳ فریمی حرکت، اسکن خودکار پیوسته (۳ تا ۸ ثانیه) و جابه‌جایی سریع دوربین جلو/عقب\n• افزودن انتخابگر امن اندروید (Photo Picker) بدون نیاز به مجوز حافظه برای ترجمه کامل عکس و فیلم با استخراج هوشمند ۴ تا ۸ فریم کلیدی\n• نمایش تحلیل مجزای حالت چهره، فرم دست‌ها، مسیر حرکت بدن، درصد اطمینان، تاریخچه نشست و دکمه‌های «پخش سه‌بعدی» و «خواندن صوتی»\n• افزودن بخش تنظیمات دوربین و گالری، و به‌روزرسانی کامل تب‌های راهنما، تنظیمات، درباره ما و README.md",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -207,7 +231,7 @@ fun AboutScreen(
 
             item {
                 Text(
-                    text = "یادآوری: این برنامه یک ابزار کمک‌آموزشی بصری است و جایگزین آموزش مستقیم توسط مربیان و جامعه ناشنوایان نمی‌شود.",
+                    text = "یادآوری: این برنامه یک ابزار کمک‌آموزشی بصری و صوتی است و جایگزین آموزش مستقیم توسط مربیان و جامعه ناشنوایان نمی‌شود.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),

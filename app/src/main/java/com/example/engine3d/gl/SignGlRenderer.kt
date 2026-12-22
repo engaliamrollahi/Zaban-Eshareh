@@ -10,11 +10,16 @@ import com.example.engine3d.buildAvatarPalette
 import com.example.model.AppSettings
 import com.example.model.AvatarHeadStyle
 import com.example.model.CameraPreset
+import com.example.model.CharacterGender
+import com.example.model.CharacterVisualStyle
 import com.example.model.FacialExpression
 import com.example.model.HandPose
 import com.example.model.LightingMood
+import com.example.model.SignKeyframe
 import com.example.model.SignWord
 import com.example.model.Vec3
+import com.example.model.lerpAngle
+import com.example.model.lerpFloat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -22,6 +27,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 
 class SignGlRenderState {
@@ -62,6 +68,10 @@ class SignGlRenderer(
     private var hEyeGaze = 0
     private var hIrisInner = 0
     private var hIrisOuter = 0
+    private var hHasBeard = 0
+    private var hIsAnimatedStyle = 0
+    private var hBeardColor = 0
+    private var hRenderPipeline = 0
     private var hPos = 0
     private var hNorm = 0
     private var hUv = 0
@@ -75,6 +85,7 @@ class SignGlRenderer(
     private var bSpot = 0
     private var bAccent = 0
     private var bTime = 0
+    private var bRenderPipeline = 0
     private lateinit var quadBuffer: FloatBuffer
 
     // Line/trail locations
@@ -94,12 +105,17 @@ class SignGlRenderer(
     private lateinit var palmLeftMesh: GlMesh
     private lateinit var nailMesh: GlMesh
     private lateinit var floorDiscMesh: GlMesh
-    private lateinit var headMeshes: Map<FacialExpression, GlMesh>
     private lateinit var upperLips: Map<FacialExpression, GlMesh>
     private lateinit var lowerLips: Map<FacialExpression, GlMesh>
-    private lateinit var rightBrows: Map<FacialExpression, GlMesh>
-    private lateinit var leftBrows: Map<FacialExpression, GlMesh>
-    private lateinit var headCoverings: Map<AvatarHeadStyle, GlMesh>
+    private lateinit var topknotBunMesh: GlMesh
+    private lateinit var rightLashRealMesh: GlMesh
+    private lateinit var leftLashRealMesh: GlMesh
+    private lateinit var rightLashAnimMesh: GlMesh
+    private lateinit var leftLashAnimMesh: GlMesh
+    private val headMeshCache = HashMap<Triple<FacialExpression, CharacterGender, CharacterVisualStyle>, GlMesh>()
+    private val rightBrowCache = HashMap<Triple<FacialExpression, CharacterGender, CharacterVisualStyle>, GlMesh>()
+    private val leftBrowCache = HashMap<Triple<FacialExpression, CharacterGender, CharacterVisualStyle>, GlMesh>()
+    private val headCoveringCache = HashMap<Triple<AvatarHeadStyle, CharacterGender, CharacterVisualStyle>, GlMesh>()
 
     // Reusable matrices
     private val viewMat = FloatArray(16)
@@ -114,6 +130,8 @@ class SignGlRenderer(
     private var curZoom = 1f
     private var curFocusY = 0.16f
     private var startTimeMs = System.currentTimeMillis()
+    private var lastFrameMs = System.currentTimeMillis()
+    private var smoothedKf: SignKeyframe? = null
     private var aspect = 1f
     private val lineBuffer: FloatBuffer = ByteBuffer.allocateDirect(64 * 4 * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -142,6 +160,8 @@ class SignGlRenderer(
         cacheLocations()
         initStaticMeshes()
         startTimeMs = System.currentTimeMillis()
+        lastFrameMs = startTimeMs
+        smoothedKf = null
     }
 
     private fun cacheLocations() {
@@ -164,6 +184,10 @@ class SignGlRenderer(
         hEyeGaze = GLES20.glGetUniformLocation(humanProg, "uEyeGaze")
         hIrisInner = GLES20.glGetUniformLocation(humanProg, "uIrisInner")
         hIrisOuter = GLES20.glGetUniformLocation(humanProg, "uIrisOuter")
+        hHasBeard = GLES20.glGetUniformLocation(humanProg, "uHasBeard")
+        hIsAnimatedStyle = GLES20.glGetUniformLocation(humanProg, "uIsAnimatedStyle")
+        hBeardColor = GLES20.glGetUniformLocation(humanProg, "uBeardColor")
+        hRenderPipeline = GLES20.glGetUniformLocation(humanProg, "uRenderPipeline")
         hPos = GLES20.glGetAttribLocation(humanProg, "aPosition")
         hNorm = GLES20.glGetAttribLocation(humanProg, "aNormal")
         hUv = GLES20.glGetAttribLocation(humanProg, "aTexCoord")
@@ -176,6 +200,7 @@ class SignGlRenderer(
         bSpot = GLES20.glGetUniformLocation(backdropProg, "uSpotColor")
         bAccent = GLES20.glGetUniformLocation(backdropProg, "uAccentColor")
         bTime = GLES20.glGetUniformLocation(backdropProg, "uTime")
+        bRenderPipeline = GLES20.glGetUniformLocation(backdropProg, "uRenderPipeline")
 
         lMvp = GLES20.glGetUniformLocation(lineProg, "uMvpMatrix")
         lPos = GLES20.glGetAttribLocation(lineProg, "aPosition")
@@ -201,13 +226,18 @@ class SignGlRenderer(
         palmLeftMesh = HumanMeshBuilder.buildSculptedPalmMesh(isRightHand = false)
         nailMesh = HumanMeshBuilder.buildFingernailMesh()
         floorDiscMesh = HumanMeshBuilder.buildDiscMesh(radius = 0.62f, slices = 44)
+        topknotBunMesh = HumanMeshBuilder.buildTopknotBunMesh()
+        rightLashRealMesh = HumanMeshBuilder.buildEyelashMesh(isRight = true, isAnimated = false)
+        leftLashRealMesh = HumanMeshBuilder.buildEyelashMesh(isRight = false, isAnimated = false)
+        rightLashAnimMesh = HumanMeshBuilder.buildEyelashMesh(isRight = true, isAnimated = true)
+        leftLashAnimMesh = HumanMeshBuilder.buildEyelashMesh(isRight = false, isAnimated = true)
 
-        headMeshes = FacialExpression.entries.associateWith { HumanMeshBuilder.buildSculptedHeadMesh(it) }
+        headMeshCache.clear()
+        rightBrowCache.clear()
+        leftBrowCache.clear()
+        headCoveringCache.clear()
         upperLips = FacialExpression.entries.associateWith { HumanMeshBuilder.buildLipsMesh(it, isUpper = true) }
         lowerLips = FacialExpression.entries.associateWith { HumanMeshBuilder.buildLipsMesh(it, isUpper = false) }
-        rightBrows = FacialExpression.entries.associateWith { HumanMeshBuilder.buildEyebrowMesh(true, it) }
-        leftBrows = FacialExpression.entries.associateWith { HumanMeshBuilder.buildEyebrowMesh(false, it) }
-        headCoverings = AvatarHeadStyle.entries.associateWith { HumanMeshBuilder.buildHeadCoveringMesh(it) }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -230,24 +260,34 @@ class SignGlRenderer(
         )
         val elapsedSec = (System.currentTimeMillis() - startTimeMs) / 1000f
 
-        // Smooth camera damping toward user gesture / preset target
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+
+        // 1. Studio Cyclorama Backdrop
+        drawBackdrop(palette, settings.lightingMood, elapsedSec, settings.renderPipeline.shaderId)
+
+        // 2. Frame-rate-independent delta time
+        val nowMs = System.currentTimeMillis()
+        val dtSec = ((nowMs - lastFrameMs) / 1000f).coerceIn(0.004f, 0.06f)
+        lastFrameMs = nowMs
+
+        // Smooth camera damping toward user gesture / preset target (frame-rate independent)
+        val camAlpha = (1f - exp(-8.5f * dtSec)).coerceIn(0.05f, 1f)
+        val zoomAlpha = (1f - exp(-10f * dtSec)).coerceIn(0.05f, 1f)
         val targetYaw = preset.yawDeg + renderState.dragYawOffset
         val targetPitch = (preset.pitchDeg + renderState.dragPitchOffset).coerceIn(-18f, 34f)
         val targetZoom = (preset.zoom * renderState.pinchZoomFactor).coerceIn(0.72f, 2.2f)
         val targetFocusY = preset.focusY
+        curYaw += (targetYaw - curYaw) * camAlpha
+        curPitch += (targetPitch - curPitch) * camAlpha
+        curZoom += (targetZoom - curZoom) * zoomAlpha
+        curFocusY += (targetFocusY - curFocusY) * camAlpha
 
-        curYaw += (targetYaw - curYaw) * 0.14f
-        curPitch += (targetPitch - curPitch) * 0.14f
-        curZoom += (targetZoom - curZoom) * 0.16f
-        curFocusY += (targetFocusY - curFocusY) * 0.14f
-
-        val camDist = 1.56f / curZoom
-        val yawRad = curYaw * (PI / 180.0).toFloat()
-        val pitchRad = curPitch * (PI / 180.0).toFloat()
-        val camX = camDist * cos(pitchRad) * sin(yawRad)
-        val camY = curFocusY + camDist * sin(pitchRad)
-        val camZ = camDist * cos(pitchRad) * cos(yawRad)
-
+        val camDistUpdated = 1.56f / curZoom
+        val yawRadUpdated = curYaw * (PI / 180.0).toFloat()
+        val pitchRadUpdated = curPitch * (PI / 180.0).toFloat()
+        val camX = camDistUpdated * cos(pitchRadUpdated) * sin(yawRadUpdated)
+        val camY = curFocusY + camDistUpdated * sin(pitchRadUpdated)
+        val camZ = camDistUpdated * cos(pitchRadUpdated) * cos(yawRadUpdated)
         Matrix.setLookAtM(viewMat, 0, camX, camY, camZ, 0f, curFocusY, 0.04f, 0f, 1f, 0f)
         val renderProj = projMat.clone()
         if (settings.mirrorMode) {
@@ -255,26 +295,53 @@ class SignGlRenderer(
         }
         Matrix.multiplyMM(vpMat, 0, renderProj, 0, viewMat, 0)
 
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        val targetKf = SignMath3D.sampleKeyframes(sign.keyframes, renderState.progress)
+        val smoothness = settings.animationSmoothness.coerceIn(0.5f, 1.5f)
+        val handRate = 9.5f / smoothness
+        val bodyRate = 6.2f / smoothness
+        val handAlpha = (1f - exp(-handRate * dtSec)).coerceIn(0.04f, 1f)
+        val bodyAlpha = (1f - exp(-bodyRate * dtSec)).coerceIn(0.03f, 1f)
+        val prevKf = smoothedKf
+        val kf = if (prevKf == null) {
+            targetKf
+        } else {
+            SignKeyframe(
+                progress = targetKf.progress,
+                rightHand = HandPose.lerp(prevKf.rightHand, targetKf.rightHand, handAlpha),
+                leftHand = HandPose.lerp(prevKf.leftHand, targetKf.leftHand, handAlpha),
+                headPitch = lerpAngle(prevKf.headPitch, targetKf.headPitch, bodyAlpha),
+                headYaw = lerpAngle(prevKf.headYaw, targetKf.headYaw, bodyAlpha),
+                headRoll = lerpAngle(prevKf.headRoll, targetKf.headRoll, bodyAlpha),
+                torsoPitch = lerpFloat(prevKf.torsoPitch, targetKf.torsoPitch, bodyAlpha),
+                torsoYaw = lerpFloat(prevKf.torsoYaw, targetKf.torsoYaw, bodyAlpha),
+                expression = targetKf.expression,
+            )
+        }
+        smoothedKf = kf
 
-        // 1. Studio Cyclorama Backdrop
-        drawBackdrop(palette, settings.lightingMood, elapsedSec)
-
-        // 2. Sample current sign keyframe + subtle living idle breath & natural blinking
-        val kf = SignMath3D.sampleKeyframes(sign.keyframes, renderState.progress)
-        val breath = sin(elapsedSec * 1.45f) * 0.0045f
-        val headSwayYaw = sin(elapsedSec * 0.55f) * 1.6f
-        val blinkWave = (elapsedSec % 3.8f)
+        val breath = sin(elapsedSec * 1.15f) * 0.0040f
+        val headSwayYaw = sin(elapsedSec * 0.42f) * 1.4f
+        val blinkWave = (elapsedSec % 4.1f)
         val blinkFactor = when {
-            blinkWave in 3.55f..3.67f -> (blinkWave - 3.55f) / 0.12f
-            blinkWave in 3.67f..3.79f -> 1f - (blinkWave - 3.67f) / 0.12f
+            blinkWave in 3.85f..3.97f -> (blinkWave - 3.85f) / 0.12f
+            blinkWave in 3.97f..4.09f -> 1f - (blinkWave - 3.97f) / 0.12f
             else -> 0f
         }
 
         val headCenter = Vec3(0f, 0.415f + breath * 0.6f, 0.015f)
         val gazeDir = (kf.rightHand.wrist - headCenter).normalized()
 
-        // 3. Configure 3-point PBR/SSS studio lighting mood
+        val gender = settings.characterGender
+        val visualStyle = settings.characterStyle
+        val isMale = gender == CharacterGender.MALE
+        val isAnim = visualStyle == CharacterVisualStyle.ANIMATED_PIXAR
+        val beardStrength = when {
+            isMale && !isAnim -> 0.92f
+            isMale && isAnim -> 0.36f
+            else -> 0.0f
+        }
+
+        // 3. Configure 3-point PBR/SSS studio lighting mood + character shader params
         GLES20.glUseProgram(humanProg)
         GLES20.glUniform3f(hCamPos, camX, camY, camZ)
         GLES20.glUniform1f(hHighQ, if (settings.highQualityShading) 1f else 0f)
@@ -282,9 +349,14 @@ class SignGlRenderer(
         GLES20.glUniform3f(hEyeGaze, gazeDir.x.coerceIn(-0.45f, 0.45f), gazeDir.y.coerceIn(-0.35f, 0.35f), 0f)
         GLES20.glUniform3f(hIrisInner, palette.irisInner.red, palette.irisInner.green, palette.irisInner.blue)
         GLES20.glUniform3f(hIrisOuter, palette.irisOuter.red, palette.irisOuter.green, palette.irisOuter.blue)
+        GLES20.glUniform1f(hHasBeard, beardStrength)
+        GLES20.glUniform1f(hIsAnimatedStyle, if (isAnim) 1f else 0f)
+        GLES20.glUniform3f(hBeardColor, palette.hairDark.red, palette.hairDark.green, palette.hairDark.blue)
+        GLES20.glUniform1i(hRenderPipeline, settings.renderPipeline.shaderId)
         applyLightingMood(settings.lightingMood, palette)
 
         // 4. Subtle grounded studio pedestal ring
+        GLES20.glUniform1f(hHasBeard, 0f)
         if (settings.showStudioGrid) {
             drawStudioFloorRings(palette)
             Matrix.setIdentityM(modelMat, 0)
@@ -292,18 +364,34 @@ class SignGlRenderer(
             drawMesh(floorDiscMesh, palette.studioBgBottom, palette.studioBgTop, palette.studioBgMid, matType = 2)
         }
 
-        // 5. Torso sweater + Collar + Neck (with soft breathing rise)
+        // 5. Torso sweater/shirt + Collar + Neck (subtle masculine vs feminine shoulder width)
+        val torsoScaleX = if (isMale) 1.04f else 0.90f
+        val shoulderX = if (isMale) 0.198f else 0.178f
+        val outfitBase = if (isAnim && !isMale) Color(0xFFEBE4D8) else palette.outfitBase
+        val outfitShadow = if (isAnim && !isMale) Color(0xFFB5AA98) else palette.outfitShadow
+        val outfitLight = if (isAnim && !isMale) Color(0xFFFBF7F0) else palette.outfitLight
+
         Matrix.setIdentityM(modelMat, 0)
         Matrix.translateM(modelMat, 0, 0f, breath * 0.4f, 0f)
         Matrix.rotateM(modelMat, 0, kf.torsoYaw * 0.7f, 0f, 1f, 0f)
         Matrix.rotateM(modelMat, 0, kf.torsoPitch * 0.5f, 1f, 0f, 0f)
-        drawMesh(torsoMesh, palette.outfitBase, palette.outfitShadow, palette.outfitLight, matType = 2)
-        drawMesh(collarMesh, palette.outfitShadow, palette.outfitShadow, palette.outfitAccent, matType = 2)
+        val torsoMat = modelMat.clone()
+        Matrix.scaleM(modelMat, 0, torsoScaleX, 1f, if (isMale) 1.02f else 0.96f)
+        drawMesh(torsoMesh, outfitBase, outfitShadow, outfitLight, matType = 2)
 
-        // Subtle satin accent zipper/piping seam ring around collar
+        System.arraycopy(torsoMat, 0, modelMat, 0, 16)
+        if (isMale && !isAnim) {
+            // Crisp dark shirt collar framing neck
+            drawMesh(collarMesh, Color(0xFF1A2028), Color(0xFF0A0D12), Color(0xFF34404E), matType = 2)
+        } else {
+            // Cozy fitted turtleneck / crewneck collar
+            Matrix.scaleM(modelMat, 0, 1.0f, if (isAnim && isMale) 1.18f else 0.95f, 1.0f)
+            drawMesh(collarMesh, outfitShadow, outfitShadow, outfitLight, matType = 2)
+        }
+        System.arraycopy(torsoMat, 0, modelMat, 0, 16)
         drawMesh(neckMesh, palette.skinBase, palette.skinShadow, palette.skinSubsurface, matType = 0)
 
-        // 6. Sculpted Head, Ears, Lips, Eyebrows, 3D Eyeballs + Blinking Eyelids, Hair / Shawl
+        // 6. Sculpted Head, Ears, Lips, Eyebrows, 3D Eyeballs + Blinking Eyelids + Eyelashes, Hair/Bun/Shawl
         Matrix.setIdentityM(modelMat, 0)
         Matrix.translateM(modelMat, 0, headCenter.x, headCenter.y, headCenter.z)
         Matrix.rotateM(modelMat, 0, kf.headYaw + headSwayYaw, 0f, 1f, 0f)
@@ -311,66 +399,119 @@ class SignGlRenderer(
         Matrix.rotateM(modelMat, 0, kf.headRoll, 0f, 0f, 1f)
 
         val headTransform = modelMat.clone()
-        val headMesh = headMeshes[kf.expression] ?: headMeshes.values.first()
+        val headKey = Triple(kf.expression, gender, visualStyle)
+        val headMesh = headMeshCache.getOrPut(headKey) {
+            HumanMeshBuilder.buildSculptedHeadMesh(kf.expression, gender, visualStyle)
+        }
+        GLES20.glUniform1f(hHasBeard, beardStrength)
         drawMesh(headMesh, palette.skinBase, palette.skinShadow, palette.skinSubsurface, matType = 0)
 
-        // Lips (rose-natural subsurface)
-        val lipBase = Color(
-            red = (palette.skinSubsurface.red * 0.78f + 0.16f).coerceIn(0f, 1f),
-            green = (palette.skinSubsurface.green * 0.52f).coerceIn(0f, 1f),
-            blue = (palette.skinSubsurface.blue * 0.56f).coerceIn(0f, 1f),
-        )
-        drawMesh(upperLips[kf.expression]!!, lipBase, palette.skinShadow, Color(0.88f, 0.36f, 0.38f), matType = 4)
-        drawMesh(lowerLips[kf.expression]!!, lipBase, palette.skinShadow, Color(0.92f, 0.40f, 0.42f), matType = 4)
+        // Lips (rose-natural subsurface — slightly warmer coral-rose for female characters)
+        val lipBase = if (isMale) {
+            Color(
+                red = (palette.skinSubsurface.red * 0.78f + 0.14f).coerceIn(0f, 1f),
+                green = (palette.skinSubsurface.green * 0.50f).coerceIn(0f, 1f),
+                blue = (palette.skinSubsurface.blue * 0.52f).coerceIn(0f, 1f),
+            )
+        } else {
+            Color(
+                red = (palette.skinSubsurface.red * 0.65f + 0.28f).coerceIn(0f, 1f),
+                green = (palette.skinSubsurface.green * 0.44f + 0.04f).coerceIn(0f, 1f),
+                blue = (palette.skinSubsurface.blue * 0.46f + 0.06f).coerceIn(0f, 1f),
+            )
+        }
+        // Keep beard off lips/eyes/ears
+        GLES20.glUniform1f(hHasBeard, 0f)
+        val uLip = upperLips[kf.expression] ?: upperLips.values.first()
+        val lLip = lowerLips[kf.expression] ?: lowerLips.values.first()
+        drawMesh(uLip, lipBase, palette.skinShadow, Color(0.90f, 0.36f, 0.40f), matType = 4)
+        drawMesh(lLip, lipBase, palette.skinShadow, Color(0.94f, 0.40f, 0.44f), matType = 4)
 
-        // Eyebrows
-        drawMesh(rightBrows[kf.expression]!!, palette.hairDark, Color(0.05f, 0.05f, 0.06f), palette.hairHighlight, matType = 1)
-        drawMesh(leftBrows[kf.expression]!!, palette.hairDark, Color(0.05f, 0.05f, 0.06f), palette.hairHighlight, matType = 1)
+        // Gender & Style sculpted eyebrows
+        val rightBrowMesh = rightBrowCache.getOrPut(headKey) {
+            HumanMeshBuilder.buildEyebrowMesh(true, kf.expression, gender, visualStyle)
+        }
+        val leftBrowMesh = leftBrowCache.getOrPut(headKey) {
+            HumanMeshBuilder.buildEyebrowMesh(false, kf.expression, gender, visualStyle)
+        }
+        drawMesh(rightBrowMesh, palette.hairDark, Color(0.05f, 0.05f, 0.06f), palette.hairHighlight, matType = 1)
+        drawMesh(leftBrowMesh, palette.hairDark, Color(0.05f, 0.05f, 0.06f), palette.hairHighlight, matType = 1)
 
-        // Left & Right 3D Eyeballs + Skin Eyelids
+        // Left & Right 3D Eyeballs (bigger expressive eyes in Pixar animated mode!) + Skin Eyelids
+        val eyeScale = if (isAnim) 1.38f else 1.0f
+        val eyeX = if (isAnim) 0.033f else 0.031f
+        val eyeZ = if (isAnim) 0.078f else 0.075f
         for (side in listOf(-1f, 1f)) {
             System.arraycopy(headTransform, 0, modelMat, 0, 16)
-            Matrix.translateM(modelMat, 0, side * 0.031f, 0.011f, 0.075f)
+            Matrix.translateM(modelMat, 0, side * eyeX, 0.011f, eyeZ)
+            Matrix.scaleM(modelMat, 0, eyeScale, eyeScale, eyeScale)
             drawMesh(eyeMesh, Color.White, Color.Gray, Color.White, matType = 3)
 
-            // Smooth blinking upper eyelid shell framing top of eye cleanly at rest and sweeping down on blink
+            // Smooth blinking upper eyelid shell
             System.arraycopy(headTransform, 0, modelMat, 0, 16)
-            Matrix.translateM(modelMat, 0, side * 0.031f, 0.024f - blinkFactor * 0.013f, 0.0762f)
-            Matrix.scaleM(modelMat, 0, 1.06f, 0.34f + blinkFactor * 0.62f, 0.96f)
+            Matrix.translateM(
+                modelMat,
+                0,
+                side * eyeX,
+                (if (isAnim) 0.0285f else 0.024f) - blinkFactor * (if (isAnim) 0.016f else 0.013f),
+                eyeZ + 0.001f,
+            )
+            Matrix.scaleM(modelMat, 0, 1.06f * eyeScale, (0.34f + blinkFactor * 0.68f) * eyeScale, 0.96f * eyeScale)
             drawMesh(earMesh, palette.skinBase, palette.skinShadow, palette.skinSubsurface, matType = 0)
+        }
+
+        // Curved dark upper eyelashes for female characters
+        if (!isMale) {
+            System.arraycopy(headTransform, 0, modelMat, 0, 16)
+            val rLash = if (isAnim) rightLashAnimMesh else rightLashRealMesh
+            val lLash = if (isAnim) leftLashAnimMesh else leftLashRealMesh
+            drawMesh(rLash, Color(0xFF141112), Color.Black, palette.hairHighlight, matType = 1)
+            drawMesh(lLash, Color(0xFF141112), Color.Black, palette.hairHighlight, matType = 1)
         }
 
         // Sculpted ears (hidden smoothly inside shawl if Shawl style selected)
         if (settings.headStyle != AvatarHeadStyle.SHAWL_SCARF) {
             for (side in listOf(-1f, 1f)) {
                 System.arraycopy(headTransform, 0, modelMat, 0, 16)
-                Matrix.translateM(modelMat, 0, side * 0.078f, -0.004f, -0.006f)
+                Matrix.translateM(modelMat, 0, side * (if (isAnim) 0.086f else 0.079f), -0.004f, -0.006f)
                 Matrix.scaleM(modelMat, 0, 0.45f, 1.18f, 0.72f)
                 drawMesh(earMesh, palette.skinBase, palette.skinShadow, palette.skinSubsurface, matType = 0)
             }
         }
 
-        // Hair or Persian Studio Shawl/Hijab
+        // Hair (fade pompadour / Pixar waves / high topknot bun / layered female) or Persian Studio Shawl
         System.arraycopy(headTransform, 0, modelMat, 0, 16)
-        val covering = headCoverings[settings.headStyle] ?: headCoverings.values.first()
+        val coverKey = Triple(settings.headStyle, gender, visualStyle)
+        val covering = headCoveringCache.getOrPut(coverKey) {
+            HumanMeshBuilder.buildHeadCoveringMesh(settings.headStyle, gender, visualStyle)
+        }
         if (settings.headStyle == AvatarHeadStyle.SHAWL_SCARF) {
             drawMesh(covering, palette.outfitAccent, palette.outfitShadow, palette.outfitLight, matType = 2)
         } else {
             drawMesh(covering, palette.hairDark, Color(0.04f, 0.04f, 0.05f), palette.hairHighlight, matType = 1)
+            if (!isMale && isAnim) {
+                drawMesh(topknotBunMesh, palette.hairDark, Color(0.04f, 0.04f, 0.05f), palette.hairHighlight, matType = 1)
+            }
         }
 
         // 7. Seamless Skinned Muscular Arms + Cuffs + Sculpted Palms + 30-Bone Fingers + Glossy Nails
         drawArmAndHand(
-            shoulder = Vec3(0.195f, 0.175f + breath * 0.4f, -0.012f),
+            shoulder = Vec3(shoulderX, 0.175f + breath * 0.4f, -0.012f),
             pose = kf.rightHand.copy(wrist = kf.rightHand.wrist + Vec3(0f, breath * 0.25f, 0f)),
             isRight = true,
             palette = palette,
+            outfitBaseOverride = outfitBase,
+            outfitShadowOverride = outfitShadow,
+            outfitLightOverride = outfitLight,
         )
         drawArmAndHand(
-            shoulder = Vec3(-0.195f, 0.175f + breath * 0.4f, -0.012f),
+            shoulder = Vec3(-shoulderX, 0.175f + breath * 0.4f, -0.012f),
             pose = kf.leftHand.copy(wrist = kf.leftHand.wrist + Vec3(0f, breath * 0.25f, 0f)),
             isRight = false,
             palette = palette,
+            outfitBaseOverride = outfitBase,
+            outfitShadowOverride = outfitShadow,
+            outfitLightOverride = outfitLight,
         )
 
         // 8. Luminous 3D Motion-Trail Ribbons
@@ -390,6 +531,9 @@ class SignGlRenderer(
         pose: HandPose,
         isRight: Boolean,
         palette: AvatarPalette,
+        outfitBaseOverride: Color = palette.outfitBase,
+        outfitShadowOverride: Color = palette.outfitShadow,
+        outfitLightOverride: Color = palette.outfitLight,
     ) {
         val elbow = SignMath3D.solveElbowIK(shoulder, pose.wrist, 0.265f, 0.245f, isRightArm = isRight)
         val cuffPoint = Vec3.lerp(elbow, pose.wrist, 0.80f)
@@ -414,7 +558,7 @@ class SignGlRenderer(
             capEnd = true,
         )
         Matrix.setIdentityM(modelMat, 0)
-        drawMesh(sleeveMesh, palette.outfitBase, palette.outfitShadow, palette.outfitLight, matType = 2)
+        drawMesh(sleeveMesh, outfitBaseOverride, outfitShadowOverride, outfitLightOverride, matType = 2)
 
         // Satin cuff accent ring
         val cuffMesh = HumanMeshBuilder.buildSkinnedTubeMesh(
@@ -591,7 +735,7 @@ class SignGlRenderer(
         GLES20.glDisableVertexAttribArray(hAo)
     }
 
-    private fun drawBackdrop(palette: AvatarPalette, mood: LightingMood, elapsedSec: Float) {
+    private fun drawBackdrop(palette: AvatarPalette, mood: LightingMood, elapsedSec: Float, pipelineId: Int) {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(backdropProg)
 
@@ -618,6 +762,7 @@ class SignGlRenderer(
         GLES20.glUniform3f(bSpot, palette.rimGlow.red, palette.rimGlow.green, palette.rimGlow.blue)
         GLES20.glUniform3f(bAccent, palette.warmAccent.red, palette.warmAccent.green, palette.warmAccent.blue)
         GLES20.glUniform1f(bTime, elapsedSec)
+        GLES20.glUniform1i(bRenderPipeline, pipelineId)
 
         quadBuffer.position(0)
         GLES20.glEnableVertexAttribArray(bPos)

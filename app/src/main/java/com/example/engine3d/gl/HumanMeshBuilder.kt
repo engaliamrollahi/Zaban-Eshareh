@@ -2,6 +2,8 @@ package com.example.engine3d.gl
 
 import com.example.engine3d.SignMath3D
 import com.example.model.AvatarHeadStyle
+import com.example.model.CharacterGender
+import com.example.model.CharacterVisualStyle
 import com.example.model.FacialExpression
 import com.example.model.Vec3
 import java.nio.ByteBuffer
@@ -120,9 +122,13 @@ object HumanMeshBuilder {
      */
     fun buildSculptedHeadMesh(
         expression: FacialExpression = FacialExpression.NEUTRAL,
+        gender: CharacterGender = CharacterGender.MALE,
+        visualStyle: CharacterVisualStyle = CharacterVisualStyle.REALISTIC,
         rings: Int = 44,
         slices: Int = 48,
     ): GlMesh {
+        val isMale = gender == CharacterGender.MALE
+        val isAnim = visualStyle == CharacterVisualStyle.ANIMATED_PIXAR
         val vCount = (rings + 1) * (slices + 1)
         val pos = FloatArray(vCount * 3)
         val uvs = FloatArray(vCount * 2)
@@ -141,6 +147,15 @@ object HumanMeshBuilder {
             else -> 0f
         }
 
+        val skullW = when {
+            isAnim && isMale -> 0.088f
+            isAnim -> 0.085f
+            isMale -> 0.083f
+            else -> 0.078f
+        }
+        val skullH = if (isAnim) 0.118f else 0.114f
+        val skullD = if (isAnim) 0.098f else 0.094f
+
         var idx = 0
         for (r in 0..rings) {
             val v = r.toFloat() / rings // 0=top crown, 1=bottom chin
@@ -150,60 +165,69 @@ object HumanMeshBuilder {
 
             for (s in 0..slices) {
                 val u = s.toFloat() / slices
-                // phi=0 top; theta=0 facing +Z (front face)
                 val theta = u * 2f * PI.toFloat()
                 val sx = sin(theta)
                 val cz = cos(theta)
 
-                // Base anatomical skull ellipsoid (slightly fuller cranium back, narrower jaw)
-                var x = sinPhi * sx * 0.081f
-                var y = cosPhi * 0.114f
-                var z = sinPhi * cz * 0.094f
+                var x = sinPhi * sx * skullW
+                var y = cosPhi * skullH
+                var z = sinPhi * cz * skullD
 
                 val frontMask = smoothClamp(0.0f, 0.45f, cz)
 
-                // Back cranium volume (occipital bone)
                 if (cz < 0f && cosPhi > -0.25f) {
-                    z -= (-cz) * sinPhi * 0.014f * smoothClamp(-0.25f, 0.4f, cosPhi)
+                    z -= (-cz) * sinPhi * 0.015f * smoothClamp(-0.25f, 0.4f, cosPhi)
                 }
 
-                // Forehead subtle planar slope & temples
                 val templePinch = gauss(cosPhi, 0.32f, 0.25f) * gauss(abs(sx), 0.78f, 0.25f) * frontMask
-                x *= (1f - templePinch * 0.09f)
+                x *= (1f - templePinch * (if (isMale && !isAnim) 0.07f else 0.10f))
 
-                // Lower face / jawline taper into smooth human chin
+                // Lower face / jawline: sharper squared jaw for realistic male, soft oval for female & Pixar
                 if (y < 0.0f) {
                     val jawT = smoothClamp(0.0f, -0.105f, y)
-                    x *= (1f - jawT * 0.36f)
-                    if (cz > 0f) {
-                        // Project chin forward gracefully
-                        z += gauss2(x, 0f, 0.028f, y, -0.096f, 0.022f) * 0.016f
+                    val taperAmt = when {
+                        isMale && !isAnim -> 0.25f
+                        isMale && isAnim -> 0.33f
+                        else -> 0.40f
                     }
-                    // Flatten under-chin gently
+                    x *= (1f - jawT * taperAmt)
+                    if (isMale && !isAnim) {
+                        // Subtle strong gonial jaw angle on sides
+                        val jawCorner = gauss2(abs(x), 0.056f, 0.018f, y, -0.068f, 0.022f)
+                        x += (if (x >= 0f) 1f else -1f) * jawCorner * 0.008f
+                    }
+                    if (cz > 0f) {
+                        val chinProj = if (isMale && !isAnim) 0.019f else 0.015f
+                        z += gauss2(x, 0f, if (isMale) 0.030f else 0.023f, y, -0.096f, 0.022f) * chinProj
+                    }
                     if (y < -0.098f) {
                         y = -0.098f + (y + 0.098f) * 0.42f
                     }
                 }
 
-                // Zygomatic arches (cheekbones)
-                val cheekBump = gauss2(abs(x), 0.052f, 0.026f, y, -0.008f, 0.024f) * frontMask
-                z += cheekBump * (0.011f + smileAmt * 0.005f)
-                x += (if (x >= 0f) 1f else -1f) * cheekBump * 0.006f
+                // Zygomatic arches (cheekbones) — fuller cute rounded cheeks in Pixar style
+                val cheekBump = gauss2(abs(x), 0.050f, 0.026f, y, -0.009f, 0.024f) * frontMask
+                z += cheekBump * ((if (isAnim) 0.016f else 0.011f) + smileAmt * 0.005f)
+                x += (if (x >= 0f) 1f else -1f) * cheekBump * (if (isAnim) 0.009f else 0.005f)
 
-                // Brow ridge subtle volume
-                val browRidge = gauss2(abs(x), 0.030f, 0.028f, y, 0.034f, 0.014f) * frontMask
-                z += browRidge * 0.009f
+                // Brow ridge volume
+                val browRidge = gauss2(abs(x), 0.030f, 0.028f, y, 0.035f, 0.014f) * frontMask
+                z += browRidge * (if (isMale) 0.011f else 0.007f)
 
-                // Eye sockets (anatomically recessed orbital cavities)
-                val eyeRecess = gauss2(abs(x), 0.032f, 0.018f, y, 0.012f, 0.015f) * frontMask
-                z -= eyeRecess * 0.018f
+                // Eye sockets (larger sculpted sockets for expressive Pixar eyes!)
+                val eyeSigmaX = if (isAnim) 0.022f else 0.018f
+                val eyeSigmaY = if (isAnim) 0.019f else 0.015f
+                val eyeRecess = gauss2(abs(x), if (isAnim) 0.033f else 0.032f, eyeSigmaX, y, 0.012f, eyeSigmaY) * frontMask
+                z -= eyeRecess * (if (isAnim) 0.021f else 0.018f)
 
-                // Sculpted 3D Nose (smooth bridge, tip, nostrils & alae)
-                val noseBridge = gauss2(x, 0f, 0.011f, y, 0.002f, 0.028f) * smoothClamp(0.3f, 0.9f, cz)
-                val noseTip = gauss2(x, 0f, 0.014f, y, -0.021f, 0.013f) * smoothClamp(0.5f, 0.98f, cz)
+                // Sculpted 3D Nose (stronger straight bridge for realistic male, cute soft button nose for Pixar!)
+                val noseBridge = gauss2(x, 0f, if (isMale && !isAnim) 0.011f else 0.010f, y, 0.002f, 0.028f) * smoothClamp(0.3f, 0.9f, cz)
+                val noseTip = gauss2(x, 0f, if (isAnim) 0.016f else 0.014f, y, -0.021f, 0.013f) * smoothClamp(0.5f, 0.98f, cz)
                 val noseWings = gauss2(abs(x), 0.015f, 0.009f, y, -0.026f, 0.009f) * smoothClamp(0.5f, 0.98f, cz)
                 val nostrilHollow = gauss2(abs(x), 0.0095f, 0.005f, y, -0.031f, 0.005f) * smoothClamp(0.5f, 0.98f, cz)
-                z += noseBridge * 0.016f + noseTip * 0.025f + noseWings * 0.012f - nostrilHollow * 0.008f
+                z += noseBridge * (if (isMale && !isAnim) 0.018f else 0.013f) +
+                    noseTip * (if (isAnim) 0.028f else 0.024f) +
+                    noseWings * 0.012f - nostrilHollow * 0.008f
 
                 // Philtrum subtle groove beneath nose
                 val philtrum = gauss2(x, 0f, 0.006f, y, -0.042f, 0.009f) * frontMask
@@ -296,19 +320,99 @@ object HumanMeshBuilder {
     }
 
     /**
-     * Sculpted human volumetric hair (or studio shawl/hijab for inclusive Persian look!).
+     * Sculpted human volumetric hair tailored per gender + visual style (fade pompadour, Pixar wavy curls, topknot bun, layered hair, or studio shawl).
      */
-    fun buildHeadCoveringMesh(style: AvatarHeadStyle): GlMesh {
-        return when (style) {
-            AvatarHeadStyle.SHAWL_SCARF -> buildShawlScarfMesh()
-            AvatarHeadStyle.SHORT_MODERN -> buildHairMesh(wavy = false)
-            AvatarHeadStyle.WAVY_CLASSIC -> buildHairMesh(wavy = true)
-        }
+    fun buildHeadCoveringMesh(
+        style: AvatarHeadStyle,
+        gender: CharacterGender = CharacterGender.MALE,
+        visualStyle: CharacterVisualStyle = CharacterVisualStyle.REALISTIC,
+    ): GlMesh {
+        if (style == AvatarHeadStyle.SHAWL_SCARF) return buildShawlScarfMesh()
+        return buildStyledHairMesh(
+            wavy = style == AvatarHeadStyle.WAVY_CLASSIC || visualStyle == CharacterVisualStyle.ANIMATED_PIXAR,
+            gender = gender,
+            isAnimated = visualStyle == CharacterVisualStyle.ANIMATED_PIXAR,
+        )
     }
 
-    private fun buildHairMesh(wavy: Boolean): GlMesh {
-        val rings = 30
-        val slices = 40
+    /**
+     * Sculpted high messy bun (topknot) for the Pixar-style female character!
+     */
+    fun buildTopknotBunMesh(): GlMesh {
+        val rings = 20
+        val slices = 28
+        val vCount = (rings + 1) * (slices + 1)
+        val pos = FloatArray(vCount * 3)
+        val uvs = FloatArray(vCount * 2)
+        val aos = FloatArray(vCount)
+        var idx = 0
+        for (r in 0..rings) {
+            val v = r.toFloat() / rings
+            val phi = v * PI.toFloat()
+            val sp = sin(phi)
+            val cp = cos(phi)
+            for (s in 0..slices) {
+                val u = s.toFloat() / slices
+                val theta = u * 2f * PI.toFloat()
+                val swirl = sin(theta * 5f + phi * 4f) * 0.0055f + cos(theta * 8f - phi * 3f) * 0.003f
+                val rx = 0.056f + swirl
+                val ry = 0.048f + swirl * 0.7f
+                val rz = 0.056f + swirl
+                pos[idx * 3] = sp * sin(theta) * rx
+                pos[idx * 3 + 1] = cp * ry + 0.145f
+                pos[idx * 3 + 2] = sp * cos(theta) * rz - 0.025f
+                uvs[idx * 2] = u
+                uvs[idx * 2 + 1] = v
+                aos[idx] = (0.72f + 0.28f * cp.coerceAtLeast(0f)).coerceIn(0.55f, 1f)
+                idx++
+            }
+        }
+        return buildIndexedMesh(pos, uvs, aos, gridIndices(rings, slices, reverseWinding = false))
+    }
+
+    /**
+     * Curved dark upper eyelashes arching gracefully over eyes for female characters.
+     */
+    fun buildEyelashMesh(isRight: Boolean, isAnimated: Boolean): GlMesh {
+        val segsU = 12
+        val segsV = 3
+        val side = if (isRight) 1f else -1f
+        val rEye = if (isAnimated) 0.022f else 0.0165f
+        val vCount = (segsV + 1) * (segsU + 1)
+        val pos = FloatArray(vCount * 3)
+        val uvs = FloatArray(vCount * 2)
+        val aos = FloatArray(vCount)
+        var idx = 0
+        for (r in 0..segsV) {
+            val v = r.toFloat() / segsV
+            for (s in 0..segsU) {
+                val u = s.toFloat() / segsU
+                val t = (u - 0.5f) * 2f // -1..1 across eyelid
+                val arch = sqrt((1f - t * t * 0.78f).coerceAtLeast(0.1f))
+                val x = side * 0.032f + t * rEye * 1.05f
+                val wing = if (t * side > 0.3f) (t * side - 0.3f) * (if (isAnimated) 0.008f else 0.004f) else 0f
+                val y = 0.012f + arch * rEye * 0.78f + wing + v * (if (isAnimated) 0.0042f else 0.0026f)
+                val z = 0.078f + arch * (rEye * 0.85f) + v * 0.003f
+                pos[idx * 3] = x
+                pos[idx * 3 + 1] = y
+                pos[idx * 3 + 2] = z
+                uvs[idx * 2] = u
+                uvs[idx * 2 + 1] = v
+                aos[idx] = 0.7f
+                idx++
+            }
+        }
+        return buildIndexedMesh(pos, uvs, aos, gridIndices(segsV, segsU, reverseWinding = false))
+    }
+
+    private fun buildStyledHairMesh(
+        wavy: Boolean,
+        gender: CharacterGender,
+        isAnimated: Boolean,
+    ): GlMesh {
+        val isMale = gender == CharacterGender.MALE
+        val rings = 32
+        val slices = 44
         val vCount = (rings + 1) * (slices + 1)
         val pos = FloatArray(vCount * 3)
         val uvs = FloatArray(vCount * 2)
@@ -317,8 +421,8 @@ object HumanMeshBuilder {
         var idx = 0
         for (r in 0..rings) {
             val v = r.toFloat() / rings
-            // Cover crown down to mid-neck behind & temples on front
-            val phi = v * (PI.toFloat() * 0.78f)
+            val maxPhi = if (!isMale && !isAnimated) PI.toFloat() * 0.88f else PI.toFloat() * 0.78f
+            val phi = v * maxPhi
             val sinPhi = sin(phi)
             val cosPhi = cos(phi)
 
@@ -328,41 +432,62 @@ object HumanMeshBuilder {
                 val sx = sin(theta)
                 val cz = cos(theta)
 
-                // Hair lifts gracefully off forehead in front, covers back fully
                 val isFront = smoothClamp(0.15f, 0.85f, cz)
-                var rx = 0.088f
-                var ry = 0.123f
-                var rz = 0.104f
+                var rx = if (isAnimScale(isAnimated)) 0.097f else 0.088f
+                var ry = if (isAnimated) 0.130f else 0.124f
+                var rz = if (isAnimated) 0.112f else 0.104f
 
-                if (wavy) {
-                    val wave = sin(theta * 9f + cosPhi * 6f) * 0.0048f + cos(theta * 5f - v * 7f) * 0.0035f
-                    rx += wave + 0.006f * (1f - isFront)
-                    rz += wave + 0.007f * (1f - isFront)
+                if (isMale && !isAnimated) {
+                    // Realistic Iranian fade + sleek swept-back pompadour
+                    val sideTrim = smoothClamp(0.35f, -0.15f, cosPhi) * smoothClamp(0.35f, 0.95f, abs(sx))
+                    rx -= sideTrim * 0.006f
+                    val pompadour = gauss2(sx, 0.15f, 0.55f, cosPhi, 0.82f, 0.25f) * isFront
+                    ry += pompadour * 0.022f
+                    rz += pompadour * 0.016f
+                    val fineRidge = sin(theta * 20f) * 0.0018f
+                    rx += fineRidge
+                    rz += fineRidge
+                } else if (isMale && isAnimated) {
+                    // Big voluminous messy Pixar wavy curls
+                    val curl = sin(theta * 8f + cosPhi * 7f) * 0.0085f + cos(theta * 5f - v * 8f) * 0.0065f
+                    rx += curl + 0.008f
+                    ry += curl * 0.6f + 0.014f * smoothClamp(0.3f, 0.9f, cosPhi)
+                    rz += curl + 0.009f
+                } else if (!isMale && isAnimated) {
+                    // Soft wavy crown feeding into topknot bun with gentle temple tendrils
+                    val wave = sin(theta * 10f + cosPhi * 6f) * 0.0062f
+                    rx += wave + 0.005f
+                    rz += wave + 0.006f
                 } else {
-                    val sweep = sin(theta * 14f + v * 4f) * 0.0022f
-                    rx += sweep
-                    rz += sweep
+                    // Sleek layered wavy female hair
+                    val wave = sin(theta * 9f + cosPhi * 5f) * 0.0045f
+                    rx += wave + 0.007f * (1f - isFront)
+                    rz += wave + 0.006f * (1f - isFront)
                 }
 
-                // Styled side-parted swept front quiff volume
-                val quiff = gauss2(sx, 0.25f, 0.45f, cosPhi, 0.78f, 0.24f) * isFront
-                ry += quiff * (if (wavy) 0.018f else 0.013f)
-                rz += quiff * 0.012f
+                if (wavy && !(isMale && isAnimated)) {
+                    rx += sin(theta * 7f + v * 5f) * 0.0028f
+                }
 
                 var x = sinPhi * sx * rx
-                var y = cosPhi * ry + 0.008f
+                var y = cosPhi * ry + 0.009f
                 var z = sinPhi * cz * rz - 0.005f
 
-                // Carve clean face opening so eyes, brows, forehead & cheeks stay completely clear
-                if (cz > 0.22f && y < 0.072f) {
-                    val liftT = smoothClamp(0.22f, 0.72f, cz) * smoothClamp(0.072f, 0.015f, y)
-                    y += liftT * 0.068f
+                // Carve clean face opening so eyes, brows, forehead & cheeks stay bright and unobstructed
+                if (cz > 0.20f && y < 0.075f) {
+                    val liftT = smoothClamp(0.20f, 0.72f, cz) * smoothClamp(0.075f, 0.015f, y)
+                    y += liftT * (if (isMale && !isAnimated) 0.072f else 0.064f)
                     z -= liftT * 0.018f
                 }
 
-                // Back nape drape length
+                // Back nape / shoulder drape length for female realistic hair
                 if (cz < -0.15f && y < 0.0f) {
-                    y -= (if (wavy) 0.065f else 0.015f) * (-cz) * smoothClamp(0f, -0.06f, y)
+                    val drop = when {
+                        !isMale && !isAnimated -> 0.115f
+                        !isMale && isAnimated -> 0.025f
+                        else -> 0.018f
+                    }
+                    y -= drop * (-cz) * smoothClamp(0f, -0.06f, y)
                 }
 
                 pos[idx * 3] = x
@@ -370,12 +495,14 @@ object HumanMeshBuilder {
                 pos[idx * 3 + 2] = z
                 uvs[idx * 2] = u
                 uvs[idx * 2 + 1] = v
-                aos[idx] = (0.78f + 0.22f * cosPhi.coerceAtLeast(0f)).coerceIn(0.6f, 1.0f)
+                aos[idx] = (0.76f + 0.24f * cosPhi.coerceAtLeast(0f)).coerceIn(0.58f, 1.0f)
                 idx++
             }
         }
         return buildIndexedMesh(pos, uvs, aos, gridIndices(rings, slices, reverseWinding = false))
     }
+
+    private fun isAnimScale(isAnimated: Boolean): Boolean = isAnimated
 
     /**
      * Graceful draped Persian studio headscarf / shawl framing face cleanly around cheeks & neck.
@@ -481,22 +608,36 @@ object HumanMeshBuilder {
     /**
      * Curved upper/lower eyebrow strip following brow ridge contour cleanly.
      */
-    fun buildEyebrowMesh(isRight: Boolean, expression: FacialExpression): GlMesh {
+    fun buildEyebrowMesh(
+        isRight: Boolean,
+        expression: FacialExpression,
+        gender: CharacterGender = CharacterGender.MALE,
+        visualStyle: CharacterVisualStyle = CharacterVisualStyle.REALISTIC,
+    ): GlMesh {
+        val isMale = gender == CharacterGender.MALE
+        val isAnim = visualStyle == CharacterVisualStyle.ANIMATED_PIXAR
         val segsU = 12
         val segsV = 5
         val side = if (isRight) 1f else -1f
         val lift = when (expression) {
-            FacialExpression.QUESTION -> 0.0085f
-            FacialExpression.SURPRISED -> 0.011f
-            FacialExpression.SMILE, FacialExpression.WARM -> 0.003f
+            FacialExpression.QUESTION -> 0.0095f
+            FacialExpression.SURPRISED -> 0.012f
+            FacialExpression.SMILE, FacialExpression.WARM -> 0.0035f
             FacialExpression.SERIOUS -> -0.0045f
             else -> 0f
         }
         val innerTilt = when (expression) {
             FacialExpression.SERIOUS -> -0.004f
-            FacialExpression.SAD -> 0.0055f
+            FacialExpression.SAD -> 0.006f
             else -> 0f
         }
+        val thickness = when {
+            isMale && isAnim -> 0.0062f
+            isMale -> 0.0052f
+            isAnim -> 0.0044f
+            else -> 0.0034f
+        }
+        val baseBrowY = if (isAnim) 0.041f else 0.032f
         val vCount = (segsV + 1) * (segsU + 1)
         val pos = FloatArray(vCount * 3)
         val uvs = FloatArray(vCount * 2)
@@ -508,16 +649,16 @@ object HumanMeshBuilder {
             for (s in 0..segsU) {
                 val u = s.toFloat() / segsU
                 val taper = sqrt((1f - (u - 0.5f) * (u - 0.5f) * 3.1f).coerceAtLeast(0.15f))
-                val x = side * (0.015f + u * 0.036f)
-                val arch = sin(u * PI.toFloat()) * 0.0048f
-                val y = 0.030f + lift + innerTilt * (1f - u) + arch + vy * 0.0038f * taper
-                val z = 0.095f - u * u * 0.016f + (1f - abs(vy)) * 0.0035f
+                val x = side * (0.014f + u * (if (isAnim) 0.040f else 0.036f))
+                val arch = sin(u * PI.toFloat()) * (if (isMale) 0.0040f else 0.0072f)
+                val y = baseBrowY + lift + innerTilt * (1f - u) + arch + vy * thickness * taper
+                val z = (if (isAnim) 0.100f else 0.095f) - u * u * 0.016f + (1f - abs(vy)) * 0.0035f
                 pos[idx * 3] = x
                 pos[idx * 3 + 1] = y
                 pos[idx * 3 + 2] = z
                 uvs[idx * 2] = u
                 uvs[idx * 2 + 1] = v
-                aos[idx] = 0.9f
+                aos[idx] = 0.88f
                 idx++
             }
         }

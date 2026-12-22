@@ -47,11 +47,29 @@ object SignMath3D {
     }
 
     /**
-     * Smooth ease-in-out Hermite interpolation for natural human signing curves.
+     * C2-continuous quintic smootherstep easing for zero-jerk natural human hand motion.
      */
     fun smoothStep(t: Float): Float {
         val c = t.coerceIn(0f, 1f)
-        return c * c * (3f - 2f * c)
+        return c * c * c * (c * (c * 6f - 15f) + 10f)
+    }
+
+    /**
+     * Uniform Catmull-Rom spline interpolation producing curved, organic wrist arcs between keyframes.
+     */
+    fun catmullRom(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: Float): Vec3 {
+        val t2 = t * t
+        val t3 = t2 * t
+        val x = 0.5f * ((2f * p1.x) + (-p0.x + p2.x) * t +
+            (2f * p0.x - 5f * p1.x + 4f * p2.x - p3.x) * t2 +
+            (-p0.x + 3f * p1.x - 3f * p2.x + p3.x) * t3)
+        val y = 0.5f * ((2f * p1.y) + (-p0.y + p2.y) * t +
+            (2f * p0.y - 5f * p1.y + 4f * p2.y - p3.y) * t2 +
+            (-p0.y + 3f * p1.y - 3f * p2.y + p3.y) * t3)
+        val z = 0.5f * ((2f * p1.z) + (-p0.z + p2.z) * t +
+            (2f * p0.z - 5f * p1.z + 4f * p2.z - p3.z) * t2 +
+            (-p0.z + 3f * p1.z - 3f * p2.z + p3.z) * t3)
+        return Vec3(x, y, z)
     }
 
     /**
@@ -130,7 +148,8 @@ object SignMath3D {
     }
 
     /**
-     * Interpolates a [SignKeyframe] smoothly at normalized progress [t] in 0f..1f.
+     * Interpolates a [SignKeyframe] smoothly at normalized progress [t] in 0f..1f using
+     * Catmull-Rom wrist arcs and C2 quintic easing for lifelike unhurried signing.
      */
     fun sampleKeyframes(keyframes: List<SignKeyframe>, t: Float): SignKeyframe {
         if (keyframes.isEmpty()) {
@@ -150,17 +169,27 @@ object SignMath3D {
             val b = sorted[i + 1]
             if (clamped in a.progress..b.progress) {
                 val span = (b.progress - a.progress).coerceAtLeast(1e-4f)
-                val localT = smoothStep((clamped - a.progress) / span)
+                val easedT = smoothStep((clamped - a.progress) / span)
+                val prev = sorted.getOrElse(i - 1) { a }
+                val next = sorted.getOrElse(i + 2) { b }
+
+                val rHand = HandPose.lerp(a.rightHand, b.rightHand, easedT).copy(
+                    wrist = catmullRom(prev.rightHand.wrist, a.rightHand.wrist, b.rightHand.wrist, next.rightHand.wrist, easedT),
+                )
+                val lHand = HandPose.lerp(a.leftHand, b.leftHand, easedT).copy(
+                    wrist = catmullRom(prev.leftHand.wrist, a.leftHand.wrist, b.leftHand.wrist, next.leftHand.wrist, easedT),
+                )
+
                 return SignKeyframe(
                     progress = clamped,
-                    rightHand = HandPose.lerp(a.rightHand, b.rightHand, localT),
-                    leftHand = HandPose.lerp(a.leftHand, b.leftHand, localT),
-                    headPitch = lerpAngle(a.headPitch, b.headPitch, localT),
-                    headYaw = lerpAngle(a.headYaw, b.headYaw, localT),
-                    headRoll = lerpAngle(a.headRoll, b.headRoll, localT),
-                    torsoPitch = lerpFloat(a.torsoPitch, b.torsoPitch, localT),
-                    torsoYaw = lerpFloat(a.torsoYaw, b.torsoYaw, localT),
-                    expression = if (localT < 0.5f) a.expression else b.expression,
+                    rightHand = rHand,
+                    leftHand = lHand,
+                    headPitch = lerpAngle(a.headPitch, b.headPitch, easedT),
+                    headYaw = lerpAngle(a.headYaw, b.headYaw, easedT),
+                    headRoll = lerpAngle(a.headRoll, b.headRoll, easedT),
+                    torsoPitch = lerpFloat(a.torsoPitch, b.torsoPitch, easedT),
+                    torsoYaw = lerpFloat(a.torsoYaw, b.torsoYaw, easedT),
+                    expression = if (easedT < 0.5f) a.expression else b.expression,
                 )
             }
         }
