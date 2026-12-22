@@ -1,0 +1,350 @@
+package com.example.model
+
+import kotlin.math.sqrt
+
+data class Vec3(
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val z: Float = 0f,
+) {
+    operator fun plus(other: Vec3) = Vec3(x + other.x, y + other.y, z + other.z)
+    operator fun minus(other: Vec3) = Vec3(x - other.x, y - other.y, z - other.z)
+    operator fun times(scalar: Float) = Vec3(x * scalar, y * scalar, z * scalar)
+    operator fun div(scalar: Float) = Vec3(x / scalar, y / scalar, z / scalar)
+
+    fun dot(other: Vec3): Float = x * other.x + y * other.y + z * other.z
+
+    fun cross(other: Vec3): Vec3 = Vec3(
+        y * other.z - z * other.y,
+        z * other.x - x * other.z,
+        x * other.y - y * other.x,
+    )
+
+    fun length(): Float = sqrt(x * x + y * y + z * z)
+
+    fun normalized(): Vec3 {
+        val len = length()
+        return if (len > 1e-5f) this / len else Vec3(0f, 1f, 0f)
+    }
+
+    companion object {
+        val Zero = Vec3(0f, 0f, 0f)
+
+        fun lerp(a: Vec3, b: Vec3, t: Float): Vec3 = Vec3(
+            x = a.x + (b.x - a.x) * t,
+            y = a.y + (b.y - a.y) * t,
+            z = a.z + (b.z - a.z) * t,
+        )
+    }
+}
+
+/**
+ * Defines a 3D target pose for one hand in signer-centered space:
+ * - X: +right of viewport (signer's left hand rests near -X when facing camera)
+ * - Y: +up relative to sternum/chest center (head ~ +0.44, shoulders ~ +0.18, waist ~ -0.25)
+ * - Z: +forward toward the viewer
+ *
+ * [fingerCurls]: 5 floats [thumb, index, middle, ring, pinky], 0f = extended, 1f = fully curled.
+ */
+data class HandPose(
+    val wrist: Vec3,
+    val palmPitch: Float = 0f,
+    val palmYaw: Float = 0f,
+    val palmRoll: Float = 0f,
+    val fingerCurls: List<Float> = listOf(0.15f, 0.1f, 0.1f, 0.12f, 0.15f),
+    val fingerSpread: Float = 0.25f,
+) {
+    companion object {
+        val RestRight = HandPose(
+            wrist = Vec3(0.24f, -0.22f, 0.11f),
+            palmPitch = -18f,
+            palmYaw = -22f,
+            palmRoll = 12f,
+            fingerCurls = listOf(0.3f, 0.28f, 0.32f, 0.36f, 0.42f),
+            fingerSpread = 0.12f,
+        )
+
+        val RestLeft = HandPose(
+            wrist = Vec3(-0.24f, -0.22f, 0.11f),
+            palmPitch = -18f,
+            palmYaw = 22f,
+            palmRoll = -12f,
+            fingerCurls = listOf(0.3f, 0.28f, 0.32f, 0.36f, 0.42f),
+            fingerSpread = 0.12f,
+        )
+
+        fun openPalm(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+            spread: Float = 0.4f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.08f, 0.04f, 0.04f, 0.05f, 0.08f),
+            fingerSpread = spread,
+        )
+
+        fun fist(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+            thumbOut: Boolean = false,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(if (thumbOut) 0.1f else 0.78f, 0.96f, 0.98f, 0.98f, 0.95f),
+            fingerSpread = 0.05f,
+        )
+
+        fun pointIndex(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.65f, 0.02f, 0.95f, 0.97f, 0.96f),
+            fingerSpread = 0.12f,
+        )
+
+        fun victoryV(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.7f, 0.02f, 0.02f, 0.96f, 0.96f),
+            fingerSpread = 0.65f,
+        )
+
+        fun iLoveYou(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.05f, 0.03f, 0.95f, 0.96f, 0.04f),
+            fingerSpread = 0.72f,
+        )
+
+        fun pinchO(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.55f, 0.65f, 0.62f, 0.62f, 0.65f),
+            fingerSpread = 0.15f,
+        )
+
+        fun cupped(
+            wrist: Vec3,
+            palmPitch: Float = 0f,
+            palmYaw: Float = 0f,
+            palmRoll: Float = 0f,
+        ) = HandPose(
+            wrist = wrist,
+            palmPitch = palmPitch,
+            palmYaw = palmYaw,
+            palmRoll = palmRoll,
+            fingerCurls = listOf(0.45f, 0.48f, 0.48f, 0.5f, 0.52f),
+            fingerSpread = 0.18f,
+        )
+
+        fun lerp(a: HandPose, b: HandPose, t: Float): HandPose {
+            val curls = List(5) { idx ->
+                val ca = a.fingerCurls.getOrElse(idx) { 0.2f }
+                val cb = b.fingerCurls.getOrElse(idx) { 0.2f }
+                ca + (cb - ca) * t
+            }
+            return HandPose(
+                wrist = Vec3.lerp(a.wrist, b.wrist, t),
+                palmPitch = lerpAngle(a.palmPitch, b.palmPitch, t),
+                palmYaw = lerpAngle(a.palmYaw, b.palmYaw, t),
+                palmRoll = lerpAngle(a.palmRoll, b.palmRoll, t),
+                fingerCurls = curls,
+                fingerSpread = a.fingerSpread + (b.fingerSpread - a.fingerSpread) * t,
+            )
+        }
+    }
+}
+
+fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+fun lerpAngle(a: Float, b: Float, t: Float): Float {
+    var diff = ((b - a + 540f) % 360f) - 180f
+    if (diff < -180f) diff += 360f
+    return a + diff * t
+}
+
+enum class FacialExpression(val labelFa: String) {
+    NEUTRAL("خنثی و آرام"),
+    SMILE("لبخند گرم"),
+    WARM("مهربان و صمیمی"),
+    QUESTION("پرسشی (ابرو بالا)"),
+    SERIOUS("جدی و تأکیدی"),
+    SURPRISED("متعجب"),
+    SAD("ناراحت و همدلانه"),
+    MOUTH_O("گرد کردن لب"),
+}
+
+data class SignKeyframe(
+    val progress: Float,
+    val rightHand: HandPose,
+    val leftHand: HandPose = HandPose.RestLeft,
+    val headPitch: Float = 0f,
+    val headYaw: Float = 0f,
+    val headRoll: Float = 0f,
+    val torsoPitch: Float = 0f,
+    val torsoYaw: Float = 0f,
+    val expression: FacialExpression = FacialExpression.NEUTRAL,
+)
+
+enum class SignSource(val labelFa: String) {
+    DICTIONARY("فرهنگ استاندارد"),
+    FINGERSPELL("انگشت‌نگاری فارسی"),
+    AI_GENERATED("ترجمه هوشمند"),
+}
+
+data class SignWord(
+    val id: String,
+    val word: String,
+    val category: String,
+    val handshapeDesc: String,
+    val locationDesc: String,
+    val movementDesc: String,
+    val expressionDesc: String,
+    val tip: String,
+    val durationMs: Long = 1800L,
+    val keyframes: List<SignKeyframe>,
+    val source: SignSource = SignSource.DICTIONARY,
+    val trailRight: Boolean = true,
+    val trailLeft: Boolean = false,
+)
+
+data class SignSequence(
+    val originalText: String,
+    val glossSummary: String,
+    val explanationFa: String,
+    val signs: List<SignWord>,
+    val source: SignSource,
+)
+
+enum class AvatarOutfitTheme(val labelFa: String) {
+    TURQUOISE_STUDIO("استودیو فیروزه‌ای"),
+    ROYAL_INDIGO("لاجوردی سلطنتی"),
+    WARM_AMBER("کهربایی گرم"),
+}
+
+enum class SkinTone(val labelFa: String) {
+    WARM_IVORY("روشن گرم"),
+    GOLDEN_OLIVE("گندمی طلایی"),
+    HONEY_BRONZE("برنزه عسلی"),
+    DEEP_ESPRESSO("سبزه تیره"),
+}
+
+enum class HairColor(val labelFa: String, val darkHex: Long, val highlightHex: Long) {
+    ESPRESSO_BLACK("مشکی طبیعی", 0xFF1A1E26, 0xFF424E61),
+    DARK_CHESTNUT("قهوه‌ای فندقی", 0xFF3A241A, 0xFF704A38),
+    WARM_AUBURN("بلوطی گرم", 0xFF5A2A1C, 0xFF9C543A),
+    GOLDEN_BROWN("عسلی روشن", 0xFF6B4B2A, 0xFFAE834F),
+    SILVER_GRAY("نقره‌ای کلاسیک", 0xFF6C727D, 0xFFB8C0CC),
+}
+
+enum class EyeColor(val labelFa: String, val innerHex: Long, val outerHex: Long) {
+    HAZEL_AMBER("فندقی گرم", 0xFF6B4524, 0xFF2E1C12),
+    DARK_BROWN("قهوه‌ای تیره", 0xFF472A1A, 0xFF1A0F0A),
+    EMERALD_GREEN("سبز زمردی", 0xFF3E7A5B, 0xFF193C2C),
+    OCEAN_BLUE("آبی اقیانوسی", 0xFF3E72A8, 0xFF18304F),
+}
+
+enum class StudioBackdropStyle(val labelFa: String) {
+    OBSIDIAN_STUDIO("استودیو تیره"),
+    TEAL_CYCLO("فیروزه‌ای عمیق"),
+    WARM_SAND("شن گرم"),
+    SLATE_LIGHT("روشن و شفاف"),
+}
+
+enum class AppAccentTheme(val labelFa: String) {
+    TURQUOISE("فیروزه‌ای"),
+    SAPPHIRE("لاجوردی"),
+    AMBER("کهربایی"),
+    EMERALD("زمردی"),
+}
+
+enum class TextScaleOption(val labelFa: String, val factor: Float) {
+    COMPACT("کوچک", 0.92f),
+    NORMAL("استاندارد", 1.0f),
+    LARGE("بزرگ", 1.12f),
+    XLARGE("خیلی بزرگ", 1.24f),
+}
+
+enum class AvatarHeadStyle(val labelFa: String) {
+    SHORT_MODERN("مو کوتاه مدرن"),
+    WAVY_CLASSIC("مو حالت‌دار کلاسیک"),
+    SHAWL_SCARF("شال / حجاب استودیویی"),
+}
+
+enum class LightingMood(val labelFa: String) {
+    STUDIO_SOFT("نورپردازی نرم استودیو"),
+    DRAMATIC_RIM("نور سینمایی لبه‌ای"),
+    DAYLIGHT_CLEAN("نور روز شفاف"),
+}
+
+enum class CameraPreset(
+    val labelFa: String,
+    val yawDeg: Float,
+    val pitchDeg: Float,
+    val zoom: Float,
+    val focusY: Float,
+) {
+    FRONT("تمام‌نما", 0f, 5f, 1.0f, 0.16f),
+    HANDS_CLOSE("نمای دست‌ها", 5f, 4f, 1.48f, 0.16f),
+    THREE_QUARTER("سه‌رخ", -24f, 8f, 1.08f, 0.17f),
+    SIDE("نیم‌رخ", -58f, 5f, 1.02f, 0.17f),
+}
+
+data class AppSettings(
+    val darkTheme: Boolean = false,
+    val appAccentTheme: AppAccentTheme = AppAccentTheme.TURQUOISE,
+    val textScale: TextScaleOption = TextScaleOption.NORMAL,
+    val playbackSpeed: Float = 1.0f,
+    val loopEnabled: Boolean = true,
+    val mirrorMode: Boolean = false,
+    val showMotionTrails: Boolean = true,
+    val trailIntensity: Float = 0.85f,
+    val showStudioGrid: Boolean = true,
+    val showHudLabels: Boolean = true,
+    val highQualityShading: Boolean = true,
+    val outfitTheme: AvatarOutfitTheme = AvatarOutfitTheme.TURQUOISE_STUDIO,
+    val skinTone: SkinTone = SkinTone.GOLDEN_OLIVE,
+    val hairColor: HairColor = HairColor.ESPRESSO_BLACK,
+    val eyeColor: EyeColor = EyeColor.HAZEL_AMBER,
+    val headStyle: AvatarHeadStyle = AvatarHeadStyle.SHORT_MODERN,
+    val lightingMood: LightingMood = LightingMood.STUDIO_SOFT,
+    val backdropStyle: StudioBackdropStyle = StudioBackdropStyle.OBSIDIAN_STUDIO,
+    val cameraPreset: CameraPreset = CameraPreset.FRONT,
+    val recentSearches: List<String> = listOf("سلام", "دوستت دارم", "ممنون", "آب", "کمک"),
+)

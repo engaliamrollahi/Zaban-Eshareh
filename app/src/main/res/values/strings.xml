@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">زبان اشاره ناشنوایان</string>
+    <string name="tab_translator">مترجم</string>
+    <string name="tab_dictionary">فرهنگ</string>
+    <string name="tab_guide">راهنما</string>
+    <string name="tab_settings">تنظیمات</string>
+    <string name="tab_about">درباره ما</string>
+
+    <string name="input_placeholder">کلمه یا جمله فارسی را بنویسید…</string>
+    <string name="translate_button">نمایش اشاره سه‌بعدی</string>
+    <string name="translating_label">در حال طراحی انیمیشن سه‌بعدی…</string>
+    <string name="clear_input_cd">پاک کردن متن</string>
+    <string name="play_cd">پخش انیمیشن</string>
+    <string name="pause_cd">توقف انیمیشن</string>
+    <string name="replay_cd">پخش مجدد</string>
+    <string name="prev_sign_cd">اشاره قبلی</string>
+    <string name="next_sign_cd">اشاره بعدی</string>
+    <string name="loop_cd">تکرار خودکار</string>
+    <string name="reset_camera_cd">بازنشانی زاویه دوربین</string>
+    <string name="avatar_stage_cd">صحنه سه‌بعدی آواتار زبان اشاره</string>
+    <string name="guide_banner_cd">تصویر راهنمای حرکات دست و زبان اشاره</string>
+    <string name="about_hero_cd">تصویر هنری معرفی برنامه زبان اشاره ناشنوایان</string>
+</resources>

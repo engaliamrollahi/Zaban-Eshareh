@@ -1,0 +1,6 @@
+{
+  "name": "زبان اشاره ناشنوایان",
+  "description": "مترجم هوشمند و انیمیشن سه بعدی زبان اشاره ایرانی با وارد کردن کلمه یا جمله فارسی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
