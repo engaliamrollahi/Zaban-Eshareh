@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +34,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.FaceRetouchingNatural
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.GridOn
@@ -39,18 +47,20 @@ import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -84,10 +94,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.PlayUpdateUiState
+import com.example.data.SaveProgressManager
 import com.example.data.TtsUiState
 import com.example.data.formatBytesFa
 import com.example.engine3d.SignAvatar3DStage
 import com.example.model.AppAccentTheme
+import com.example.model.AppSaveData
 import com.example.model.AppSettings
 import com.example.model.AvatarHeadStyle
 import com.example.model.AvatarOutfitTheme
@@ -97,6 +109,7 @@ import com.example.model.CharacterPreset
 import com.example.model.CharacterRenderPipeline
 import com.example.model.CharacterVisualStyle
 import com.example.model.EyeColor
+import com.example.model.GraphicsQualityTier
 import com.example.model.HairColor
 import com.example.model.LightingMood
 import com.example.model.SignWord
@@ -107,15 +120,28 @@ import com.example.model.TtsMode
 import com.example.ui.components.CharacterPresetGallery
 import kotlin.math.roundToInt
 
+private enum class SettingsFolder {
+    THEME,
+    GRAPHICS_CHARACTER,
+    PLAYBACK_CAMERA,
+    TTS_VOICE,
+    SAVE_BACKUP,
+    UPDATES_SYSTEM,
+}
+
 @Composable
 fun SettingsScreen(
     activeSign: SignWord,
     progress: Float,
     cameraPreset: CameraPreset,
     settings: AppSettings,
+    saveData: AppSaveData,
+    saveBannerMessage: String?,
+    onDismissSaveBanner: () -> Unit,
     onDarkThemeChanged: (Boolean) -> Unit,
     onAppAccentChanged: (AppAccentTheme) -> Unit,
     onTextScaleChanged: (TextScaleOption) -> Unit,
+    onGraphicsQualityChanged: (GraphicsQualityTier) -> Unit,
     onSpeedChanged: (Float) -> Unit,
     onAnimationSmoothnessChanged: (Float) -> Unit,
     onLoopChanged: (Boolean) -> Unit,
@@ -153,20 +179,672 @@ fun SettingsScreen(
     onBackdropStyleChanged: (StudioBackdropStyle) -> Unit,
     onCameraPresetChanged: (CameraPreset) -> Unit,
     onResetCamera: () -> Unit,
+    onAutoSaveChanged: (Boolean) -> Unit,
+    onSaveNow: () -> Unit,
+    onExportSaveJson: () -> Unit,
+    onImportSaveJson: () -> Unit,
+    onResetSaveProgress: () -> Unit,
     onClearRecentSearches: () -> Unit,
     onResetDefaults: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var statusBanner by remember { mutableStateOf<String?>(null) }
+    // Keep one clean folder open by default (Graphics & Character) for tidy folder browsing
+    var expandedFolder by remember { mutableStateOf<SettingsFolder?>(SettingsFolder.GRAPHICS_CHARACTER) }
+    var localBanner by remember { mutableStateOf<String?>(null) }
+    val activeBanner = saveBannerMessage ?: localBanner
+
+    val toggleFolder: (SettingsFolder) -> Unit = { folder ->
+        expandedFolder = if (expandedFolder == folder) null else folder
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 700.dp
 
+        val controlsContent: @Composable (Modifier) -> Unit = { mod ->
+            LazyColumn(
+                modifier = mod.widthIn(max = 680.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("تنظیمات پوشه‌بندی‌شده", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Text(
+                            text = "تم تاریک/روشن، گرافیک (خیلی پایین تا ماکسیمم)، کاراکتر، ذخیره بازی و سیستم — نسخه ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (activeBanner != null) {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    localBanner = null
+                                    onDismissSaveBanner()
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = activeBanner,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Folder 1: ظاهر و تم
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.Palette,
+                        accentColor = Color(0xFF637BF0),
+                        title = "ظاهر و تم (تاریک / روشن)",
+                        subtitle = "${if (settings.darkTheme) "تم تاریک" else "تم روشن"} • ${settings.appAccentTheme.labelFa} • متن ${settings.textScale.labelFa}",
+                        expanded = expandedFolder == SettingsFolder.THEME,
+                        tag = "folder_theme",
+                        onToggle = { toggleFolder(SettingsFolder.THEME) },
+                    ) {
+                        SettingToggleRow(
+                            icon = if (settings.darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                            title = "تم تاریک برنامه",
+                            subtitle = "تغییر رنگ پس‌زمینه آبی اصلی و تمام صفحات به حالت شب یا روز",
+                            checked = settings.darkTheme,
+                            onCheckedChange = onDarkThemeChanged,
+                            tag = "setting_dark_theme",
+                        )
+
+                        SectionLabel(Icons.Rounded.ColorLens, "رنگ اصلی رابط کاربری")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AppAccentTheme.entries.forEach { accent ->
+                                FilterChip(
+                                    selected = settings.appAccentTheme == accent,
+                                    onClick = { onAppAccentChanged(accent) },
+                                    label = { Text(accent.labelFa) },
+                                    modifier = Modifier.testTag("app_accent_${accent.name.lowercase()}"),
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.FormatSize, "اندازه نوشته‌های برنامه")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextScaleOption.entries.forEach { scale ->
+                                FilterChip(
+                                    selected = settings.textScale == scale,
+                                    onClick = { onTextScaleChanged(scale) },
+                                    label = { Text(scale.labelFa) },
+                                    modifier = Modifier.testTag("text_scale_${scale.name.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Folder 2: کیفیت گرافیک و کاراکتر
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.Face,
+                        accentColor = Color(0xFF1BBFA6),
+                        title = "کیفیت گرافیک و کاراکتر",
+                        subtitle = "گرافیک: ${settings.graphicsQuality.labelFa} • ${settings.characterStyle.labelFa}",
+                        expanded = expandedFolder == SettingsFolder.GRAPHICS_CHARACTER,
+                        tag = "folder_graphics_character",
+                        onToggle = { toggleFolder(SettingsFolder.GRAPHICS_CHARACTER) },
+                    ) {
+                        // 6-Level Graphics Quality Tier Selector (خیلی پایین → ماکسیمم)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SectionLabel(Icons.Rounded.HighQuality, "کیفیت گرافیک صحنه")
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(50.dp),
+                                ) {
+                                    Text(
+                                        text = settings.graphicsQuality.labelFa,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                            Slider(
+                                value = settings.graphicsQuality.levelIndex.toFloat(),
+                                onValueChange = { raw ->
+                                    val idx = raw.roundToInt().coerceIn(0, GraphicsQualityTier.entries.lastIndex)
+                                    onGraphicsQualityChanged(GraphicsQualityTier.entries[idx])
+                                },
+                                valueRange = 0f..GraphicsQualityTier.entries.lastIndex.toFloat(),
+                                steps = GraphicsQualityTier.entries.size - 2,
+                                modifier = Modifier.testTag("graphics_quality_slider"),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                GraphicsQualityTier.entries.forEach { tier ->
+                                    FilterChip(
+                                        selected = settings.graphicsQuality == tier,
+                                        onClick = { onGraphicsQualityChanged(tier) },
+                                        label = { Text(tier.shortBadgeFa, style = MaterialTheme.typography.labelSmall) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                        modifier = Modifier.testTag("quality_${tier.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = settings.graphicsQuality.subtitleFa,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.People, "انتخاب کاراکتر (واقعی / انیمیشنی ۳D)")
+                        CharacterPresetGallery(
+                            selectedGender = settings.characterGender,
+                            selectedStyle = settings.characterStyle,
+                            onSelectPreset = onSelectCharacterPreset,
+                        )
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CharacterGender.entries.forEach { gender ->
+                                FilterChip(
+                                    selected = settings.characterGender == gender,
+                                    onClick = { onCharacterGenderChanged(gender) },
+                                    label = { Text(gender.labelFa) },
+                                    modifier = Modifier.testTag("gender_${gender.name.lowercase()}"),
+                                )
+                            }
+                            CharacterVisualStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = settings.characterStyle == style,
+                                    onClick = { onCharacterStyleChanged(style) },
+                                    label = { Text(style.labelFa) },
+                                    modifier = Modifier.testTag("visual_style_${style.name.lowercase()}"),
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.Style, "پروفایل شیدر و نور کاراکتر")
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CharacterRenderPipeline.entries.forEach { pipeline ->
+                                val selected = settings.renderPipeline == pipeline
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        width = if (selected) 1.8.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onRenderPipelineChanged(pipeline) }
+                                        .testTag("pipeline_${pipeline.name.lowercase()}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.HighQuality,
+                                            contentDescription = null,
+                                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(pipeline.labelFa, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                            Text(pipeline.subtitleFa, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.Palette, "تم رنگ لباس استودیویی")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AvatarOutfitTheme.entries.forEach { theme ->
+                                FilterChip(
+                                    selected = settings.outfitTheme == theme,
+                                    onClick = { onOutfitThemeChanged(theme) },
+                                    label = { Text(theme.labelFa) },
+                                    modifier = Modifier.testTag("outfit_${theme.name.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Folder 3: پخش، انیمیشن و دوربین
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.PlayCircle,
+                        accentColor = Color(0xFFE04885),
+                        title = "پخش، انیمیشن و دوربین",
+                        subtitle = "سرعت ${((settings.playbackSpeed * 100).roundToInt() / 100f)}× • دوربین ${settings.cameraPreset.labelFa}",
+                        expanded = expandedFolder == SettingsFolder.PLAYBACK_CAMERA,
+                        tag = "folder_playback_camera",
+                        onToggle = { toggleFolder(SettingsFolder.PLAYBACK_CAMERA) },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel(Icons.Rounded.Speed, "سرعت اجرای انیمیشن")
+                            Text("${((settings.playbackSpeed * 100).roundToInt() / 100f)}×", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = settings.playbackSpeed,
+                            onValueChange = onSpeedChanged,
+                            valueRange = 0.3f..1.4f,
+                            steps = 10,
+                            modifier = Modifier.testTag("setting_playback_speed"),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel(Icons.Rounded.Timeline, "نرمی و پیوستگی حرکت دست‌ها")
+                            Text("${(settings.animationSmoothness * 100).roundToInt()}٪", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = settings.animationSmoothness,
+                            onValueChange = onAnimationSmoothnessChanged,
+                            valueRange = 0.5f..1.5f,
+                            modifier = Modifier.testTag("setting_anim_smoothness"),
+                        )
+
+                        SettingToggleRow(Icons.Rounded.Repeat, "تکرار خودکار انیمیشن", "پخش پیوسته اشاره پس از پایان", settings.loopEnabled, onLoopChanged, "setting_loop")
+                        SettingToggleRow(Icons.Rounded.Flip, "حالت آینه‌ای برای تمرین", "قرینه افقی جهت هماهنگی آسان‌تر دست", settings.mirrorMode, onMirrorModeChanged, "setting_mirror_mode")
+                        SettingToggleRow(Icons.Rounded.Timeline, "رد نورانی حرکت دست‌ها", "نمایش قوس حرکت دست در فضا", settings.showMotionTrails, onMotionTrailsChanged, "setting_trails")
+
+                        if (settings.showMotionTrails) {
+                            Slider(
+                                value = settings.trailIntensity,
+                                onValueChange = onTrailIntensityChanged,
+                                valueRange = 0.25f..1.5f,
+                                modifier = Modifier.testTag("setting_trail_intensity"),
+                            )
+                        }
+
+                        SettingToggleRow(Icons.Rounded.GridOn, "شبکه کف استودیو (پیش‌نمایش)", "کمک به درک عمق در پیش‌نمایش تنظیمات", settings.showStudioGrid, onStudioGridChanged, "setting_grid")
+                        SettingToggleRow(Icons.Rounded.Label, "برچسب‌های روی پیش‌نمایش", "نام اشاره و حالت چهره روی کادر پیش‌نمایش", settings.showHudLabels, onHudLabelsChanged, "setting_hud")
+                        SettingToggleRow(Icons.Rounded.HighQuality, "جزئیات میکرو-بافت دست و لباس", "خطوط کف دست و سایه‌زنی بافت پارچه", settings.highQualityShading, onHighQualityChanged, "setting_hq")
+
+                        SectionLabel(Icons.Rounded.LightMode, "حالت نورپردازی")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            LightingMood.entries.forEach { mood ->
+                                FilterChip(
+                                    selected = settings.lightingMood == mood,
+                                    onClick = { onLightingMoodChanged(mood) },
+                                    label = { Text(mood.labelFa) },
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.Wallpaper, "پس‌زمینه پیش‌نمایش استودیو")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            StudioBackdropStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = settings.backdropStyle == style,
+                                    onClick = { onBackdropStyleChanged(style) },
+                                    label = { Text(style.labelFa) },
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.Videocam, "زاویه دوربین پیش‌فرض")
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CameraPreset.entries.forEach { preset ->
+                                FilterChip(
+                                    selected = settings.cameraPreset == preset,
+                                    onClick = { onCameraPresetChanged(preset) },
+                                    label = { Text(preset.labelFa) },
+                                )
+                            }
+                        }
+
+                        SettingToggleRow(Icons.Rounded.CameraAlt, "شروع با دوربین جلو (سلفی)", "مناسب تمرین روبه‌روی دوربین زنده", settings.cameraFrontDefault, onCameraFrontDefaultChanged, "camera_front_default_switch")
+
+                        SectionLabel(Icons.Rounded.Timer, "بازه اسکن خودکار دوربین")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(3, 4, 6, 8).forEach { sec ->
+                                FilterChip(
+                                    selected = settings.cameraAutoScanIntervalSec == sec,
+                                    onClick = { onCameraAutoScanIntervalChanged(sec) },
+                                    label = { Text("$sec ثانیه") },
+                                )
+                            }
+                        }
+
+                        SectionLabel(Icons.Rounded.PhotoLibrary, "فریم کلیدی ویدیوهای گالری")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(4, 6, 8).forEach { count ->
+                                FilterChip(
+                                    selected = settings.videoMaxKeyframes == count,
+                                    onClick = { onVideoMaxKeyframesChanged(count) },
+                                    label = { Text("$count فریم") },
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = onOpenCameraGallery,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_camera_gallery_button"),
+                        ) {
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("باز کردن دوربین و گالری هوشمند")
+                        }
+                    }
+                }
+
+                // Folder 4: صوت فارسی (TTS)
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        accentColor = Color(0xFF21A4E3),
+                        title = "صوت فارسی (TTS آنلاین و آفلاین)",
+                        subtitle = settings.ttsMode.shortBadgeFa,
+                        expanded = expandedFolder == SettingsFolder.TTS_VOICE,
+                        tag = "folder_tts",
+                        onToggle = { toggleFolder(SettingsFolder.TTS_VOICE) },
+                    ) {
+                        TtsMode.entries.forEach { mode ->
+                            val selected = settings.ttsMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(if (selected) 1.8.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onTtsModeChanged(mode) }
+                                    .testTag("setting_tts_${mode.name.lowercase()}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.RecordVoiceOver,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(mode.labelFa, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                        Text(mode.subtitleFa, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        SettingToggleRow(Icons.Rounded.VolumeUp, "خوانش خودکار پس از ترجمه", "پخش تلفظ فارسی بلافاصله بعد از نمایش اشاره", settings.ttsAutoSpeak, onTtsAutoSpeakChanged, "setting_tts_auto_speak")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel(Icons.Rounded.Speed, "سرعت خوانش فارسی")
+                            Text("${((settings.ttsSpeechRate * 100).roundToInt() / 100f)}×", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(value = settings.ttsSpeechRate, onValueChange = onTtsSpeechRateChanged, valueRange = 0.6f..1.3f, modifier = Modifier.testTag("setting_tts_rate"))
+
+                        val isBusy = ttsState is TtsUiState.Speaking || ttsState is TtsUiState.Synthesizing
+                        OutlinedButton(
+                            onClick = if (isBusy) onStopSpeaking else onTestSpeakPersian,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("test_tts_button"),
+                        ) {
+                            Icon(if (isBusy) Icons.Rounded.Stop else Icons.Rounded.VolumeUp, contentDescription = null)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(if (isBusy) "توقف پخش صوتی" else "آزمایش خوانش فارسی (${settings.ttsMode.shortBadgeFa})")
+                        }
+                    }
+                }
+
+                // Folder 5: ذخیره و پشتیبان‌گیری بازی (Game Save System!)
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.Save,
+                        accentColor = Color(0xFF47B86E),
+                        title = "ذخیره بازی و پیشرفت یادگیری",
+                        subtitle = "سطح ${saveData.level} • ${saveData.xp} امتیاز • ${saveData.practicedCount} تمرین",
+                        expanded = expandedFolder == SettingsFolder.SAVE_BACKUP,
+                        tag = "folder_save_backup",
+                        onToggle = { toggleFolder(SettingsFolder.SAVE_BACKUP) },
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("سطح یادگیری ${saveData.level}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                    Text("${saveData.xpInCurrentLevel} / ${saveData.xpPerLevel} XP", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                }
+                                LinearProgressIndicator(
+                                    progress = { saveData.progressToNextLevel },
+                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("تمرین‌ها: ${saveData.practicedCount}", style = MaterialTheme.typography.labelSmall)
+                                    Text("استمرار روزانه: ${saveData.streakDays} روز", style = MaterialTheme.typography.labelSmall)
+                                    Text("کل امتیاز: ${saveData.xp}", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(
+                                    text = "آخرین ذخیره: ${SaveProgressManager.formatSavedTimeFa(saveData.lastSavedMs)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                )
+                            }
+                        }
+
+                        SettingToggleRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "ذخیره خودکار پیشرفت",
+                            subtitle = "امتیاز، سطح، تنظیمات و تاریخچه گفتگو خودکار ذخیره می‌شوند",
+                            checked = saveData.autoSaveEnabled,
+                            onCheckedChange = onAutoSaveChanged,
+                            tag = "setting_auto_save",
+                        )
+
+                        Button(
+                            onClick = onSaveNow,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_progress_now_button"),
+                        ) {
+                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("ذخیره فوری پیشرفت")
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = onExportSaveJson,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("export_save_button"),
+                            ) {
+                                Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text("خروجی فایل")
+                            }
+                            OutlinedButton(
+                                onClick = onImportSaveJson,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("import_save_button"),
+                            ) {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text("بازیابی فایل")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = onResetSaveProgress,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reset_save_progress_button"),
+                        ) {
+                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("بازنشانی امتیاز و پیشرفت بازی")
+                        }
+                    }
+                }
+
+                // Folder 6: به‌روزرسانی و سیستم
+                item {
+                    FolderAccordionCard(
+                        icon = Icons.Rounded.SystemUpdate,
+                        accentColor = Color(0xFFF5B627),
+                        title = "به‌روزرسانی و سیستم",
+                        subtitle = "نسخه ${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
+                        expanded = expandedFolder == SettingsFolder.UPDATES_SYSTEM,
+                        tag = "folder_updates_system",
+                        onToggle = { toggleFolder(SettingsFolder.UPDATES_SYSTEM) },
+                    ) {
+                        SettingToggleRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "بررسی خودکار آپدیت گوگل پلی",
+                            subtitle = "دانلود کم‌حجم تغییرات در پس‌زمینه بدون خروج از برنامه",
+                            checked = settings.autoCheckPlayUpdates,
+                            onCheckedChange = onAutoCheckPlayUpdatesChanged,
+                            tag = "setting_auto_check_play_updates",
+                        )
+
+                        when (playUpdateState) {
+                            is PlayUpdateUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("در حال بررسی آپدیت...", style = MaterialTheme.typography.bodySmall)
+                            }
+                            is PlayUpdateUiState.UpToDate -> Text(
+                                "برنامه به‌روز است (نسخه ${playUpdateState.currentVersionName}).",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            is PlayUpdateUiState.Available -> Button(
+                                onClick = onStartPlayUpdate,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) { Text("دانلود آپدیت کم‌حجم (کد ${playUpdateState.availableVersionCode})") }
+                            is PlayUpdateUiState.Downloading -> {
+                                val pct = (playUpdateState.progressFraction * 100).toInt()
+                                Text("در حال دانلود: $pct٪ (${formatBytesFa(playUpdateState.bytesDownloaded)})", style = MaterialTheme.typography.labelSmall)
+                                LinearProgressIndicator(progress = { playUpdateState.progressFraction }, modifier = Modifier.fillMaxWidth())
+                            }
+                            is PlayUpdateUiState.Downloaded -> Button(
+                                onClick = onCompletePlayUpdate,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) { Text("نصب آپدیت و بازآغاز") }
+                            is PlayUpdateUiState.Unavailable -> Text(playUpdateState.reasonFa, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            is PlayUpdateUiState.Error -> Text(playUpdateState.messageFa, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            else -> Unit
+                        }
+
+                        OutlinedButton(
+                            onClick = onCheckPlayUpdates,
+                            enabled = playUpdateState !is PlayUpdateUiState.Checking && playUpdateState !is PlayUpdateUiState.Downloading,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("check_play_update_button"),
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("بررسی آپدیت کم‌حجم گوگل پلی")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onClearRecentSearches()
+                                localBanner = "تاریخچه جست‌وجوهای اخیر پاک شد."
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("clear_history_button"),
+                        ) {
+                            Icon(Icons.Rounded.CleaningServices, contentDescription = null)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("پاک کردن تاریخچه جست‌وجوها")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onResetDefaults()
+                                localBanner = "همه تنظیمات به پیش‌فرض بازگشت."
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reset_settings_button"),
+                        ) {
+                            Icon(Icons.Rounded.RestartAlt, contentDescription = null)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("بازنشانی همه تنظیمات به پیش‌فرض")
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
+        }
+
         if (wideLayout) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 SignAvatar3DStage(
@@ -175,72 +853,16 @@ fun SettingsScreen(
                     settings = settings,
                     cameraPreset = cameraPreset,
                     onResetCamera = onResetCamera,
-                    modifier = Modifier
-                        .weight(0.95f)
-                        .fillMaxHeight(),
+                    modifier = Modifier.weight(0.95f).fillMaxHeight(),
                 )
-                SettingsControlsList(
-                    settings = settings,
-                    statusBanner = statusBanner,
-                    onDarkThemeChanged = onDarkThemeChanged,
-                    onAppAccentChanged = onAppAccentChanged,
-                    onTextScaleChanged = onTextScaleChanged,
-                    onSpeedChanged = onSpeedChanged,
-                    onAnimationSmoothnessChanged = onAnimationSmoothnessChanged,
-                    onLoopChanged = onLoopChanged,
-                    onMirrorModeChanged = onMirrorModeChanged,
-                    onMotionTrailsChanged = onMotionTrailsChanged,
-                    onTrailIntensityChanged = onTrailIntensityChanged,
-                    onStudioGridChanged = onStudioGridChanged,
-                    onHudLabelsChanged = onHudLabelsChanged,
-                    onHighQualityChanged = onHighQualityChanged,
-                    onSelectCharacterPreset = onSelectCharacterPreset,
-                    onCharacterGenderChanged = onCharacterGenderChanged,
-                    onCharacterStyleChanged = onCharacterStyleChanged,
-                    onRenderPipelineChanged = onRenderPipelineChanged,
-                    ttsState = ttsState,
-                    onTtsModeChanged = onTtsModeChanged,
-                    onTtsAutoSpeakChanged = onTtsAutoSpeakChanged,
-                    onTtsSpeechRateChanged = onTtsSpeechRateChanged,
-                    onTestSpeakPersian = onTestSpeakPersian,
-                    onStopSpeaking = onStopSpeaking,
-                    playUpdateState = playUpdateState,
-                    onAutoCheckPlayUpdatesChanged = onAutoCheckPlayUpdatesChanged,
-                    onCheckPlayUpdates = onCheckPlayUpdates,
-                    onStartPlayUpdate = onStartPlayUpdate,
-                    onCompletePlayUpdate = onCompletePlayUpdate,
-                    onCameraFrontDefaultChanged = onCameraFrontDefaultChanged,
-                    onCameraAutoScanIntervalChanged = onCameraAutoScanIntervalChanged,
-                    onVideoMaxKeyframesChanged = onVideoMaxKeyframesChanged,
-                    onOpenCameraGallery = onOpenCameraGallery,
-                    onOutfitThemeChanged = onOutfitThemeChanged,
-                    onSkinToneChanged = onSkinToneChanged,
-                    onHairColorChanged = onHairColorChanged,
-                    onEyeColorChanged = onEyeColorChanged,
-                    onHeadStyleChanged = onHeadStyleChanged,
-                    onLightingMoodChanged = onLightingMoodChanged,
-                    onBackdropStyleChanged = onBackdropStyleChanged,
-                    onCameraPresetChanged = onCameraPresetChanged,
-                    onClearRecentSearches = {
-                        onClearRecentSearches()
-                        statusBanner = "تاریخچه جست‌وجوهای اخیر پاک شد."
-                    },
-                    onResetDefaults = {
-                        onResetDefaults()
-                        statusBanner = "همه تنظیمات به حالت پیش‌فرض بازگشت."
-                    },
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .fillMaxHeight(),
-                )
+                controlsContent(Modifier.weight(1.1f).fillMaxHeight())
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Live persistent 3D preview right above controls so every change reflects immediately
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(230.dp)
+                        .height(210.dp)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     SignAvatar3DStage(
@@ -252,956 +874,91 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-
-                SettingsControlsList(
-                    settings = settings,
-                    statusBanner = statusBanner,
-                    onDarkThemeChanged = onDarkThemeChanged,
-                    onAppAccentChanged = onAppAccentChanged,
-                    onTextScaleChanged = onTextScaleChanged,
-                    onSpeedChanged = onSpeedChanged,
-                    onAnimationSmoothnessChanged = onAnimationSmoothnessChanged,
-                    onLoopChanged = onLoopChanged,
-                    onMirrorModeChanged = onMirrorModeChanged,
-                    onMotionTrailsChanged = onMotionTrailsChanged,
-                    onTrailIntensityChanged = onTrailIntensityChanged,
-                    onStudioGridChanged = onStudioGridChanged,
-                    onHudLabelsChanged = onHudLabelsChanged,
-                    onHighQualityChanged = onHighQualityChanged,
-                    onSelectCharacterPreset = onSelectCharacterPreset,
-                    onCharacterGenderChanged = onCharacterGenderChanged,
-                    onCharacterStyleChanged = onCharacterStyleChanged,
-                    onRenderPipelineChanged = onRenderPipelineChanged,
-                    ttsState = ttsState,
-                    onTtsModeChanged = onTtsModeChanged,
-                    onTtsAutoSpeakChanged = onTtsAutoSpeakChanged,
-                    onTtsSpeechRateChanged = onTtsSpeechRateChanged,
-                    onTestSpeakPersian = onTestSpeakPersian,
-                    onStopSpeaking = onStopSpeaking,
-                    playUpdateState = playUpdateState,
-                    onAutoCheckPlayUpdatesChanged = onAutoCheckPlayUpdatesChanged,
-                    onCheckPlayUpdates = onCheckPlayUpdates,
-                    onStartPlayUpdate = onStartPlayUpdate,
-                    onCompletePlayUpdate = onCompletePlayUpdate,
-                    onCameraFrontDefaultChanged = onCameraFrontDefaultChanged,
-                    onCameraAutoScanIntervalChanged = onCameraAutoScanIntervalChanged,
-                    onVideoMaxKeyframesChanged = onVideoMaxKeyframesChanged,
-                    onOpenCameraGallery = onOpenCameraGallery,
-                    onOutfitThemeChanged = onOutfitThemeChanged,
-                    onSkinToneChanged = onSkinToneChanged,
-                    onHairColorChanged = onHairColorChanged,
-                    onEyeColorChanged = onEyeColorChanged,
-                    onHeadStyleChanged = onHeadStyleChanged,
-                    onLightingMoodChanged = onLightingMoodChanged,
-                    onBackdropStyleChanged = onBackdropStyleChanged,
-                    onCameraPresetChanged = onCameraPresetChanged,
-                    onClearRecentSearches = {
-                        onClearRecentSearches()
-                        statusBanner = "تاریخچه جست‌وجوهای اخیر پاک شد."
-                    },
-                    onResetDefaults = {
-                        onResetDefaults()
-                        statusBanner = "همه تنظیمات به حالت پیش‌فرض بازگشت."
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
+                controlsContent(Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
 }
 
 @Composable
-private fun SettingsControlsList(
-    settings: AppSettings,
-    statusBanner: String?,
-    onDarkThemeChanged: (Boolean) -> Unit,
-    onAppAccentChanged: (AppAccentTheme) -> Unit,
-    onTextScaleChanged: (TextScaleOption) -> Unit,
-    onSpeedChanged: (Float) -> Unit,
-    onAnimationSmoothnessChanged: (Float) -> Unit,
-    onLoopChanged: (Boolean) -> Unit,
-    onMirrorModeChanged: (Boolean) -> Unit,
-    onMotionTrailsChanged: (Boolean) -> Unit,
-    onTrailIntensityChanged: (Float) -> Unit,
-    onStudioGridChanged: (Boolean) -> Unit,
-    onHudLabelsChanged: (Boolean) -> Unit,
-    onHighQualityChanged: (Boolean) -> Unit,
-    onSelectCharacterPreset: (CharacterPreset) -> Unit,
-    onCharacterGenderChanged: (CharacterGender) -> Unit,
-    onCharacterStyleChanged: (CharacterVisualStyle) -> Unit,
-    onRenderPipelineChanged: (CharacterRenderPipeline) -> Unit,
-    ttsState: TtsUiState,
-    onTtsModeChanged: (TtsMode) -> Unit,
-    onTtsAutoSpeakChanged: (Boolean) -> Unit,
-    onTtsSpeechRateChanged: (Float) -> Unit,
-    onTestSpeakPersian: () -> Unit,
-    onStopSpeaking: () -> Unit,
-    playUpdateState: PlayUpdateUiState,
-    onAutoCheckPlayUpdatesChanged: (Boolean) -> Unit,
-    onCheckPlayUpdates: () -> Unit,
-    onStartPlayUpdate: () -> Unit,
-    onCompletePlayUpdate: () -> Unit,
-    onCameraFrontDefaultChanged: (Boolean) -> Unit,
-    onCameraAutoScanIntervalChanged: (Int) -> Unit,
-    onVideoMaxKeyframesChanged: (Int) -> Unit,
-    onOpenCameraGallery: () -> Unit,
-    onOutfitThemeChanged: (AvatarOutfitTheme) -> Unit,
-    onSkinToneChanged: (SkinTone) -> Unit,
-    onHairColorChanged: (HairColor) -> Unit,
-    onEyeColorChanged: (EyeColor) -> Unit,
-    onHeadStyleChanged: (AvatarHeadStyle) -> Unit,
-    onLightingMoodChanged: (LightingMood) -> Unit,
-    onBackdropStyleChanged: (StudioBackdropStyle) -> Unit,
-    onCameraPresetChanged: (CameraPreset) -> Unit,
-    onClearRecentSearches: () -> Unit,
-    onResetDefaults: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "تنظیمات شخصی‌سازی",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                    }
-                    Text(
-                        text = "کاراکترهای واقعی و انیمیشنی مطابق تصویر، دوربین و گالری هوشمند، نرمی حرکت، صوت فارسی و آپدیت گوگل پلی (نسخه ${BuildConfig.VERSION_NAME})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            if (statusBanner != null) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = statusBanner,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 0. 4-Character Dual-Style Gallery Card
-            item {
-                SettingsCard(title = "انتخاب کاراکتر سه‌بعدی (انسانی واقعی / انیمیشنی ۳D)") {
-                    CharacterPresetGallery(
-                        selectedGender = settings.characterGender,
-                        selectedStyle = settings.characterStyle,
-                        onSelectPreset = onSelectCharacterPreset,
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.People, "جنسیت کاراکتر")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CharacterGender.entries.forEach { gender ->
-                                FilterChip(
-                                    selected = settings.characterGender == gender,
-                                    onClick = { onCharacterGenderChanged(gender) },
-                                    label = { Text(gender.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                    modifier = Modifier.testTag("gender_${gender.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.Style, "سبک گرافیکی مدل")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CharacterVisualStyle.entries.forEach { style ->
-                                FilterChip(
-                                    selected = settings.characterStyle == style,
-                                    onClick = { onCharacterStyleChanged(style) },
-                                    label = { Text(style.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
-                                    ),
-                                    modifier = Modifier.testTag("visual_style_${style.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 0.5 Character Render Shader Pipeline Card (Honest GPU Shader Profiles inspired by UE5 MetaHuman & Unity HDRP)
-            item {
-                SettingsCard(title = "موتور و پروفایل رندر گرافیکی کاراکترها") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CharacterRenderPipeline.entries.forEach { pipeline ->
-                            val selected = settings.renderPipeline == pipeline
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                    },
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onRenderPipelineChanged(pipeline) }
-                                    .testTag("pipeline_${pipeline.name.lowercase()}"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.HighQuality,
-                                        contentDescription = null,
-                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = pipeline.labelFa,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = pipeline.subtitleFa,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = "هر ۴ کاراکتر بالا دقیقاً با همان تصویر پرتره واقعی یا انیمیشنی پیکساری خودشان روی صحنه متحرک می‌شوند. پروفایل‌های MetaHuman و HDRP و استاندارد، رنگ‌بندی نور، هاله لبه‌ای، پس‌زمینه و کنتراست استودیویی را تغییر می‌دهند.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            // 1. Avatar Appearance Personalization Card
-            item {
-                SettingsCard(title = "تنظیم رنگ لباس، نور و پس‌زمینه صحنه") {
-                    Text(
-                        text = "چهره، مو، ابرو و چشم هر کاراکتر به‌صورت ثابت و دقیق مطابق تصویر انتخابی بالا نمایش داده می‌شود تا بیشترین شباهت حفظ شود.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.Palette, "رنگ لباس استودیویی")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            AvatarOutfitTheme.entries.forEach { theme ->
-                                FilterChip(
-                                    selected = settings.outfitTheme == theme,
-                                    onClick = { onOutfitThemeChanged(theme) },
-                                    label = { Text(theme.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    ),
-                                    modifier = Modifier.testTag("outfit_${theme.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Studio Lighting, Backdrop & Camera Card
-            item {
-                SettingsCard(title = "استودیو، نورپردازی و دوربین") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.LightMode, "حالت نورپردازی سه‌نقطه‌ای")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            LightingMood.entries.forEach { mood ->
-                                FilterChip(
-                                    selected = settings.lightingMood == mood,
-                                    onClick = { onLightingMoodChanged(mood) },
-                                    label = { Text(mood.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                    modifier = Modifier.testTag("lighting_${mood.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.Wallpaper, "پس‌زمینه استودیو (Cyclorama)")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            StudioBackdropStyle.entries.forEach { style ->
-                                FilterChip(
-                                    selected = settings.backdropStyle == style,
-                                    onClick = { onBackdropStyleChanged(style) },
-                                    label = { Text(style.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    modifier = Modifier.testTag("backdrop_${style.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.Videocam, "زاویه دوربین پیش‌فرض")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CameraPreset.entries.forEach { preset ->
-                                FilterChip(
-                                    selected = settings.cameraPreset == preset,
-                                    onClick = { onCameraPresetChanged(preset) },
-                                    label = { Text(preset.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    modifier = Modifier.testTag("cam_preset_${preset.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    SettingToggleRow(
-                        icon = Icons.Rounded.Flip,
-                        title = "حالت آینه‌ای برای تمرین",
-                        subtitle = "تصویر به‌صورت افقی قرینه می‌شود تا دست خود را مانند آینه هماهنگ کنید",
-                        checked = settings.mirrorMode,
-                        onCheckedChange = onMirrorModeChanged,
-                        tag = "setting_mirror_mode",
-                    )
-                    SettingToggleRow(
-                        icon = Icons.Rounded.Timeline,
-                        title = "نمایش رد نورانی حرکت دست‌ها",
-                        subtitle = "ردیابی مسیر سه‌بعدی دست در فضا",
-                        checked = settings.showMotionTrails,
-                        onCheckedChange = onMotionTrailsChanged,
-                        tag = "setting_trails",
-                    )
-
-                    if (settings.showMotionTrails) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("شدت درخشش و ضخامت مسیر حرکت", style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    text = "${(settings.trailIntensity * 100).roundToInt()}٪",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                            Slider(
-                                value = settings.trailIntensity,
-                                onValueChange = onTrailIntensityChanged,
-                                valueRange = 0.25f..1.5f,
-                                modifier = Modifier.testTag("setting_trail_intensity"),
-                            )
-                        }
-                    }
-
-                    SettingToggleRow(Icons.Rounded.GridOn, "نمایش حلقه‌های کف استودیو", "کمک به درک عمق هنگام چرخش ۳۶۰ درجه", settings.showStudioGrid, onStudioGridChanged, "setting_grid")
-                    SettingToggleRow(Icons.Rounded.Label, "نمایش برچسب‌های روی صحنه", "واژه فعال، حالت چهره و راهنمای زوم", settings.showHudLabels, onHudLabelsChanged, "setting_hud")
-                    SettingToggleRow(Icons.Rounded.HighQuality, "جزئیات میکرو-بافت پوست و لباس", "منافذ پوست و بافت پارچه (روی دستگاه‌های ضعیف می‌توانید خاموش کنید)", settings.highQualityShading, onHighQualityChanged, "setting_hq")
-                }
-            }
-
-            // 3. App Theme, Accessibility & Playback Card
-            item {
-                SettingsCard(title = "ظاهر برنامه، دسترس‌پذیری و پخش") {
-                    SettingToggleRow(
-                        icon = Icons.Rounded.DarkMode,
-                        title = "حالت تیره برنامه",
-                        subtitle = "پوسته تیره برای کاهش خستگی چشم در محیط کم‌نور",
-                        checked = settings.darkTheme,
-                        onCheckedChange = onDarkThemeChanged,
-                        tag = "setting_dark_theme",
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.ColorLens, "رنگ اصلی رابط کاربری")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            AppAccentTheme.entries.forEach { accent ->
-                                FilterChip(
-                                    selected = settings.appAccentTheme == accent,
-                                    onClick = { onAppAccentChanged(accent) },
-                                    label = { Text(accent.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                    modifier = Modifier.testTag("app_accent_${accent.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Icons.Rounded.FormatSize, "اندازه نوشته‌های برنامه")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            TextScaleOption.entries.forEach { scale ->
-                                FilterChip(
-                                    selected = settings.textScale == scale,
-                                    onClick = { onTextScaleChanged(scale) },
-                                    label = { Text(scale.labelFa, style = MaterialTheme.typography.labelMedium) },
-                                    modifier = Modifier.testTag("text_scale_${scale.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SectionLabel(Icons.Rounded.Speed, "سرعت اجرای انیمیشن")
-                            Text(
-                                text = "${((settings.playbackSpeed * 100).roundToInt() / 100f)}×",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                        Slider(
-                            value = settings.playbackSpeed,
-                            onValueChange = onSpeedChanged,
-                            valueRange = 0.3f..1.4f,
-                            steps = 10,
-                            modifier = Modifier.testTag("setting_playback_speed"),
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SectionLabel(Icons.Rounded.Timeline, "نرمی و اینرسی حرکت دست‌ها")
-                            Text(
-                                text = "${(settings.animationSmoothness * 100).roundToInt()}٪",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Slider(
-                            value = settings.animationSmoothness,
-                            onValueChange = onAnimationSmoothnessChanged,
-                            valueRange = 0.5f..1.5f,
-                            modifier = Modifier.testTag("setting_anim_smoothness"),
-                        )
-                    }
-
-                    SettingToggleRow(Icons.Rounded.Repeat, "تکرار خودکار انیمیشن", "پخش پیوسته پس از پایان هر واژه یا جمله", settings.loopEnabled, onLoopChanged, "setting_loop")
-                }
-            }
-
-            // 3.5 Persian Online & Offline TTS Card
-            item {
-                SettingsCard(title = "خوانش صوتی فارسی (TTS آنلاین و آفلاین)") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TtsMode.entries.forEach { mode ->
-                            val selected = settings.ttsMode == mode
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onTtsModeChanged(mode) }
-                                    .testTag("setting_tts_${mode.name.lowercase()}"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.RecordVoiceOver,
-                                        contentDescription = null,
-                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = mode.labelFa,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = mode.subtitleFa,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    SettingToggleRow(
-                        icon = Icons.Rounded.VolumeUp,
-                        title = "خوانش خودکار پس از ترجمه",
-                        subtitle = "بلافاصله پس از وارد کردن کلمه یا جمله، تلفظ فارسی پخش می‌شود",
-                        checked = settings.ttsAutoSpeak,
-                        onCheckedChange = onTtsAutoSpeakChanged,
-                        tag = "setting_tts_auto_speak",
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SectionLabel(Icons.Rounded.Speed, "سرعت خوانش فارسی")
-                            Text(
-                                text = "${((settings.ttsSpeechRate * 100).roundToInt() / 100f)}×",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                        Slider(
-                            value = settings.ttsSpeechRate,
-                            onValueChange = onTtsSpeechRateChanged,
-                            valueRange = 0.6f..1.3f,
-                            modifier = Modifier.testTag("setting_tts_rate"),
-                        )
-                    }
-
-                    val isBusy = ttsState is TtsUiState.Speaking || ttsState is TtsUiState.Synthesizing
-                    OutlinedButton(
-                        onClick = if (isBusy) onStopSpeaking else onTestSpeakPersian,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("test_tts_button"),
-                    ) {
-                        Icon(
-                            imageVector = if (isBusy) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(
-                            when (ttsState) {
-                                is TtsUiState.Synthesizing -> "در حال تولید صدا..."
-                                is TtsUiState.Speaking -> "توقف پخش صوتی"
-                                else -> "آزمایش خوانش فارسی (${settings.ttsMode.shortBadgeFa})"
-                            }
-                        )
-                    }
-
-                    if (ttsState is TtsUiState.Error) {
-                        Text(
-                            text = ttsState.messageFa,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-
-            // 3.7 Google Play Lightweight In-App Updates Card
-            item {
-                SettingsCard(title = "آپدیت کم‌حجم گوگل پلی (In-App Update)") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SectionLabel(Icons.Rounded.SystemUpdate, "نسخه فعلی نصب‌شده")
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(50.dp),
-                        ) {
-                            Text(
-                                text = "نسخه ${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "به‌کمک ساختار App Bundle و آپدیت منعطف Google Play، در نسخه‌های منتشرشده فقط بخش‌های تغییرکرده به‌صورت کم‌حجم و در پس‌زمینه بدون خروج از برنامه دانلود می‌شوند.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    SettingToggleRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "بررسی خودکار هنگام باز شدن برنامه",
-                        subtitle = "اعلام آرام در صورت وجود آپدیت کم‌حجم جدید در گوگل پلی",
-                        checked = settings.autoCheckPlayUpdates,
-                        onCheckedChange = onAutoCheckPlayUpdatesChanged,
-                        tag = "setting_auto_check_play_updates",
-                    )
-
-                    when (playUpdateState) {
-                        is PlayUpdateUiState.Checking -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Text(
-                                    text = "در حال بررسی آخرین نسخه در گوگل پلی...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        is PlayUpdateUiState.UpToDate -> {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "برنامه به‌روز است (نسخه ${playUpdateState.currentVersionName} • کد ${playUpdateState.currentVersionCode}).",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                        is PlayUpdateUiState.Available -> {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = "آپدیت کم‌حجم جدید در دسترس است (کد نسخه ${playUpdateState.availableVersionCode}).",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Button(
-                                        onClick = onStartPlayUpdate,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_start_update_button"),
-                                    ) {
-                                        Text("دانلود آپدیت کم‌حجم در پس‌زمینه")
-                                    }
-                                }
-                            }
-                        }
-                        is PlayUpdateUiState.Downloading -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val pct = (playUpdateState.progressFraction * 100).toInt()
-                                Text(
-                                    text = if (playUpdateState.totalBytesToDownload > 0L) {
-                                        "در حال دانلود: $pct٪ (${formatBytesFa(playUpdateState.bytesDownloaded)} از ${formatBytesFa(playUpdateState.totalBytesToDownload)})"
-                                    } else {
-                                        "در حال دانلود آپدیت از گوگل پلی..."
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                if (playUpdateState.totalBytesToDownload > 0L) {
-                                    LinearProgressIndicator(
-                                        progress = { playUpdateState.progressFraction },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                } else {
-                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                }
-                            }
-                        }
-                        is PlayUpdateUiState.Downloaded -> {
-                            Button(
-                                onClick = onCompletePlayUpdate,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_install_update_button"),
-                            ) {
-                                Text("نصب آپدیت دانلودشده و راه‌اندازی مجدد")
-                            }
-                        }
-                        is PlayUpdateUiState.Installed -> {
-                            Text(
-                                text = "آپدیت با موفقیت نصب شد.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        is PlayUpdateUiState.Unavailable -> {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = playUpdateState.reasonFa,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
-                        }
-                        is PlayUpdateUiState.Error -> {
-                            Text(
-                                text = playUpdateState.messageFa,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        PlayUpdateUiState.Idle -> Unit
-                    }
-
-                    OutlinedButton(
-                        onClick = onCheckPlayUpdates,
-                        enabled = playUpdateState !is PlayUpdateUiState.Checking && playUpdateState !is PlayUpdateUiState.Downloading,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("check_play_update_button"),
-                    ) {
-                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text("بررسی آپدیت کم‌حجم گوگل پلی")
-                    }
-                }
-            }
-
-            // 3.5. AI Vision Camera & Gallery Recognition
-            item {
-                SettingsCard(title = "تشخیص دوربین و گالری (بینایی هوش مصنوعی)") {
-                    Text(
-                        text = "تنظیمات پیش‌فرض تشخیص زنده حرکات چهره، دست و بدن با دوربین و تحلیل عکس و فیلم از گالری (با انتخابگر امن اندروید و بدون مجوز دسترسی به حافظه).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("شروع پیش‌فرض با دوربین جلو (سلفی)", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = "مناسب تمرین روبه‌روی دوربین؛ در حین اجرا هم قابل جابه‌جایی است.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = settings.cameraFrontDefault,
-                            onCheckedChange = onCameraFrontDefaultChanged,
-                            modifier = Modifier.testTag("camera_front_default_switch"),
-                        )
-                    }
-
-                    SectionLabel(Icons.Rounded.Timer, "بازه اسکن خودکار دوربین زنده")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(3, 4, 6, 8).forEach { seconds ->
-                            val selected = settings.cameraAutoScanIntervalSec == seconds
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onCameraAutoScanIntervalChanged(seconds) },
-                                label = { Text("هر $seconds ثانیه") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                                modifier = Modifier.testTag("autoscan_interval_${seconds}s"),
-                            )
-                        }
-                    }
-
-                    SectionLabel(Icons.Rounded.PhotoLibrary, "تعداد فریم کلیدی برای ترجمه فیلم‌های گالری")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(4, 6, 8).forEach { count ->
-                            val selected = settings.videoMaxKeyframes == count
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onVideoMaxKeyframesChanged(count) },
-                                label = { Text("$count فریم") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                ),
-                                modifier = Modifier.testTag("video_keyframes_$count"),
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = onOpenCameraGallery,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_open_camera_gallery_button"),
-                    ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text("باز کردن دوربین و گالری هوشمند")
-                    }
-                }
-            }
-
-            // 4. Offline Info & Management Actions
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Text(
-                            text = "تمام تنظیمات شخصی‌سازی شما به‌صورت کاملاً آفلاین و دائمی روی گوشی ذخیره می‌شوند.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onClearRecentSearches,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("clear_history_button"),
-                    ) {
-                        Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text("پاک کردن تاریخچه جست‌وجوهای اخیر")
-                    }
-
-                    OutlinedButton(
-                        onClick = onResetDefaults,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reset_settings_button"),
-                    ) {
-                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text("بازنشانی همه تنظیمات به حالت پیش‌فرض")
-                    }
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(14.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(
+private fun FolderAccordionCard(
+    icon: ImageVector,
+    accentColor: Color,
     title: String,
+    subtitle: String,
+    expanded: Boolean,
+    tag: String,
+    onToggle: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(
+            width = if (expanded) 1.6.dp else 1.dp,
+            color = if (expanded) accentColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 2.dp else 0.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            content()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag(tag),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accentColor.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "بستن پوشه" else "باز کردن پوشه",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    content()
+                }
+            }
         }
     }
 }
@@ -1215,56 +972,8 @@ private fun SectionLabel(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
-@Composable
-private fun ColorSwatchItem(
-    label: String,
-    color: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
-    tag: String,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-            .testTag(tag),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(color)
-                .border(
-                    width = if (selected) 3.dp else 1.2.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = "انتخاب شده",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -1282,14 +991,14 @@ private fun SettingToggleRow(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(tag))
     }

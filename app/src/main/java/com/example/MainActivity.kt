@@ -9,39 +9,30 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,9 +41,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -64,12 +55,15 @@ import com.example.data.PlayUpdateUiState
 import com.example.data.formatBytesFa
 import com.example.ui.MainTab
 import com.example.ui.SignLanguageViewModel
+import com.example.ui.components.HubMenuOverlay
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.CameraGalleryScreen
 import com.example.ui.screens.DictionaryScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TranslatorScreen
+import com.example.ui.theme.CanvasDarkTop
+import com.example.ui.theme.CanvasLightTop
 import com.example.ui.theme.PersianSignTheme
 
 class MainActivity : ComponentActivity() {
@@ -101,21 +95,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class NavTabSpec(
-    val tab: MainTab,
-    val labelRes: Int,
-    val activeIcon: ImageVector,
-    val inactiveIcon: ImageVector,
-)
-
-private val navTabs = listOf(
-    NavTabSpec(MainTab.TRANSLATOR, R.string.tab_translator, Icons.Rounded.Translate, Icons.Outlined.Translate),
-    NavTabSpec(MainTab.DICTIONARY, R.string.tab_dictionary, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
-    NavTabSpec(MainTab.GUIDE, R.string.tab_guide, Icons.Rounded.School, Icons.Outlined.School),
-    NavTabSpec(MainTab.SETTINGS, R.string.tab_settings, Icons.Rounded.Settings, Icons.Outlined.Settings),
-    NavTabSpec(MainTab.ABOUT, R.string.tab_about, Icons.Rounded.Info, Icons.Outlined.Info),
-)
-
 @Composable
 private fun PersianSignApp(
     viewModel: SignLanguageViewModel,
@@ -127,11 +106,30 @@ private fun PersianSignApp(
     val visionState by viewModel.visionState.collectAsStateWithLifecycle()
     val recognitionHistory by viewModel.recognitionHistory.collectAsStateWithLifecycle()
     val lastPreviewFrames by viewModel.lastPreviewFrames.collectAsStateWithLifecycle()
+    val saveData by viewModel.saveData.collectAsStateWithLifecycle()
+    val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
 
     val updateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         viewModel.playUpdateManager.onUpdateResult(result.resultCode)
+    }
+
+    // Zero-permission Storage Access Framework launchers for Game Save JSON export & restore
+    val exportSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportSaveToUri(uri)
+        }
+    }
+
+    val importSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importSaveFromUri(uri)
+        }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -145,110 +143,78 @@ private fun PersianSignApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Support system back button returning to Translator from secondary tabs
-    BackHandler(enabled = !state.isCameraGalleryOpen && state.currentTab != MainTab.TRANSLATOR) {
+    // Priority back handling: Hub overlay -> Camera/Gallery -> secondary screen back to Translator
+    BackHandler(enabled = state.isHubMenuOpen) {
+        viewModel.closeHubMenu()
+    }
+    BackHandler(enabled = !state.isHubMenuOpen && !state.isCameraGalleryOpen && state.currentTab != MainTab.TRANSLATOR) {
         viewModel.selectTab(MainTab.TRANSLATOR)
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
-        val showChrome = !state.isCameraGalleryOpen
-
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                if (!useRail && showChrome) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ) {
-                        navTabs.forEach { spec ->
-                            val selected = state.currentTab == spec.tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(spec.tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) spec.activeIcon else spec.inactiveIcon,
-                                        contentDescription = stringResource(spec.labelRes),
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(spec.labelRes),
-                                        maxLines = 1,
-                                    )
-                                },
-                                modifier = Modifier.testTag("nav_${spec.tab.route}"),
-                            )
-                        }
-                    }
-                }
-            },
-        ) { innerPadding ->
-            Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (state.isCameraGalleryOpen) {
+            CameraGalleryScreen(
+                initialMode = state.cameraGalleryInitialMode,
+                settings = settings,
+                visionState = visionState,
+                previewFrames = lastPreviewFrames,
+                history = recognitionHistory,
+                ttsState = ttsState,
+                onBack = viewModel::closeCameraGallery,
+                onCaptureFrame = viewModel::analyzeCameraFrame,
+                onCaptureBurst = viewModel::analyzeCameraBurst,
+                onPickGalleryUri = viewModel::analyzeGalleryUri,
+                onPlayIn3D = viewModel::sendRecognizedTextTo3D,
+                onSpeakText = { viewModel.speakCurrentText(it) },
+                onStopSpeaking = viewModel::stopSpeaking,
+                onClearError = viewModel::clearVisionError,
+                onClearHistory = viewModel::clearRecognitionHistory,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
             ) {
-                if (useRail && showChrome) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ) {
-                        navTabs.forEach { spec ->
-                            val selected = state.currentTab == spec.tab
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(spec.tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) spec.activeIcon else spec.inactiveIcon,
-                                        contentDescription = stringResource(spec.labelRes),
-                                    )
-                                },
-                                label = { Text(stringResource(spec.labelRes)) },
-                                modifier = Modifier.testTag("nav_rail_${spec.tab.route}"),
-                            )
-                        }
-                    }
+                if (state.currentTab != MainTab.TRANSLATOR) {
+                    // Clean blue compact header for secondary screens (Zero bottom/rail tabs!)
+                    SecondaryScreenHeader(
+                        title = when (state.currentTab) {
+                            MainTab.DICTIONARY -> "فرهنگ لغات اشاره"
+                            MainTab.GUIDE -> "راهنما و آموزش"
+                            MainTab.SETTINGS -> "تنظیمات"
+                            MainTab.ABOUT -> "درباره ما"
+                            MainTab.TRANSLATOR -> ""
+                        },
+                        darkTheme = settings.darkTheme,
+                        onBack = { viewModel.selectTab(MainTab.TRANSLATOR) },
+                        onToggleDarkTheme = viewModel::toggleDarkTheme,
+                        onOpenHubMenu = viewModel::openHubMenu,
+                    )
                 }
 
-                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    if (showChrome) {
-                        PlayUpdateFloatingBanner(
-                            updateState = playUpdateState,
-                            onStartUpdate = { viewModel.playUpdateManager.startUpdate(updateLauncher) },
-                            onCompleteUpdate = viewModel::completePlayUpdate,
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        if (state.isCameraGalleryOpen) {
-                            CameraGalleryScreen(
-                                initialMode = state.cameraGalleryInitialMode,
-                                settings = settings,
-                                visionState = visionState,
-                                previewFrames = lastPreviewFrames,
-                                history = recognitionHistory,
-                                ttsState = ttsState,
-                                onBack = viewModel::closeCameraGallery,
-                                onCaptureFrame = viewModel::analyzeCameraFrame,
-                                onCaptureBurst = viewModel::analyzeCameraBurst,
-                                onPickGalleryUri = viewModel::analyzeGalleryUri,
-                                onPlayIn3D = viewModel::sendRecognizedTextTo3D,
-                                onSpeakText = { viewModel.speakCurrentText(it) },
-                                onStopSpeaking = viewModel::stopSpeaking,
-                                onClearError = viewModel::clearVisionError,
-                                onClearHistory = viewModel::clearRecognitionHistory,
-                            )
-                        } else {
-                        Crossfade(
-                            targetState = state.currentTab,
-                            label = "main_tab_crossfade",
-                        ) { tab ->
+                PlayUpdateFloatingBanner(
+                    updateState = playUpdateState,
+                    onStartUpdate = { viewModel.playUpdateManager.startUpdate(updateLauncher) },
+                    onCompleteUpdate = viewModel::completePlayUpdate,
+                )
+
+                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    Crossfade(
+                        targetState = state.currentTab,
+                        label = "main_screen_crossfade",
+                    ) { tab ->
                         when (tab) {
                             MainTab.TRANSLATOR -> TranslatorScreen(
                                 state = state,
                                 settings = settings,
+                                saveData = saveData,
+                                chatMessages = chatMessages,
                                 onInputChanged = viewModel::onInputChanged,
                                 onTranslate = viewModel::translateText,
                                 onFingerspell = viewModel::fingerspellText,
@@ -263,6 +229,10 @@ private fun PersianSignApp(
                                 onResetCamera = viewModel::resetCamera,
                                 onSelectCharacterPreset = viewModel::setCharacterPreset,
                                 onRenderPipelineChanged = viewModel::setRenderPipeline,
+                                onGraphicsQualityChanged = viewModel::setGraphicsQuality,
+                                onToggleDarkTheme = viewModel::toggleDarkTheme,
+                                onOpenHubMenu = viewModel::openHubMenu,
+                                onLikeChatMessage = viewModel::setChatMessageLike,
                                 ttsState = ttsState,
                                 onToggleSpeak = viewModel::toggleSpeakCurrentText,
                                 onTtsModeChanged = viewModel::setTtsMode,
@@ -276,16 +246,23 @@ private fun PersianSignApp(
                                 onCategorySelected = viewModel::setCategory,
                                 onSearchChanged = viewModel::setDictionarySearch,
                                 onSignSelected = viewModel::openDictionarySign,
+                                modifier = Modifier.navigationBarsPadding(),
                             )
-                            MainTab.GUIDE -> GuideScreen()
+                            MainTab.GUIDE -> GuideScreen(
+                                modifier = Modifier.navigationBarsPadding(),
+                            )
                             MainTab.SETTINGS -> SettingsScreen(
                                 activeSign = state.activeSign,
                                 progress = state.progress,
                                 cameraPreset = state.cameraPreset,
                                 settings = settings,
+                                saveData = saveData,
+                                saveBannerMessage = state.saveBannerMessage,
+                                onDismissSaveBanner = viewModel::clearSaveBanner,
                                 onDarkThemeChanged = viewModel::setDarkTheme,
                                 onAppAccentChanged = viewModel::setAppAccentTheme,
                                 onTextScaleChanged = viewModel::setTextScale,
+                                onGraphicsQualityChanged = viewModel::setGraphicsQuality,
                                 onSpeedChanged = viewModel::setPlaybackSpeed,
                                 onAnimationSmoothnessChanged = viewModel::setAnimationSmoothness,
                                 onLoopChanged = viewModel::setLoopEnabled,
@@ -323,15 +300,93 @@ private fun PersianSignApp(
                                 onBackdropStyleChanged = viewModel::setBackdropStyle,
                                 onCameraPresetChanged = viewModel::setDefaultCameraPreset,
                                 onResetCamera = viewModel::resetCamera,
+                                onAutoSaveChanged = viewModel::setAutoSaveEnabled,
+                                onSaveNow = viewModel::saveProgressNow,
+                                onExportSaveJson = {
+                                    exportSaveLauncher.launch("persian_sign_save_v${BuildConfig.VERSION_NAME}.json")
+                                },
+                                onImportSaveJson = {
+                                    importSaveLauncher.launch(arrayOf("application/json", "*/*"))
+                                },
+                                onResetSaveProgress = viewModel::resetSaveProgress,
                                 onClearRecentSearches = viewModel::clearRecentSearches,
                                 onResetDefaults = viewModel::resetAllSettings,
+                                modifier = Modifier.navigationBarsPadding(),
                             )
-                            MainTab.ABOUT -> AboutScreen()
-                        }
-                        }
+                            MainTab.ABOUT -> AboutScreen(
+                                modifier = Modifier.navigationBarsPadding(),
+                            )
                         }
                     }
                 }
+            }
+        }
+
+        // Full-Screen Unified 2×3 Icon Hub Menu Overlay (replaces all navigation tabs!)
+        HubMenuOverlay(
+            visible = state.isHubMenuOpen,
+            currentTab = state.currentTab,
+            darkTheme = settings.darkTheme,
+            saveData = saveData,
+            onClose = viewModel::closeHubMenu,
+            onSelectTab = viewModel::selectTab,
+            onOpenCameraGallery = { viewModel.openCameraGallery(0) },
+            onToggleDarkTheme = viewModel::toggleDarkTheme,
+            onQuickSave = {
+                viewModel.saveProgressNow()
+                viewModel.closeHubMenu()
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun SecondaryScreenHeader(
+    title: String,
+    darkTheme: Boolean,
+    onBack: () -> Unit,
+    onToggleDarkTheme: () -> Unit,
+    onOpenHubMenu: () -> Unit,
+) {
+    val bgBrush = if (darkTheme) {
+        Brush.horizontalGradient(listOf(CanvasDarkTop, Color(0xFF19233D)))
+    } else {
+        Brush.horizontalGradient(listOf(CanvasLightTop, Color(0xFF4358B3)))
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bgBrush)
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Surface(color = Color.White.copy(alpha = 0.16f), shape = CircleShape) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("secondary_back_button")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت به مترجم", tint = Color.White)
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            modifier = Modifier.weight(1f),
+        )
+        Surface(color = Color.White.copy(alpha = 0.16f), shape = CircleShape) {
+            IconButton(onClick = onToggleDarkTheme, modifier = Modifier.testTag("secondary_theme_toggle")) {
+                Icon(
+                    imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = "تغییر تم تاریک و روشن",
+                    tint = Color.White,
+                )
+            }
+        }
+        Surface(color = Color.White.copy(alpha = 0.16f), shape = CircleShape) {
+            IconButton(onClick = onOpenHubMenu, modifier = Modifier.testTag("secondary_open_hub_menu")) {
+                Icon(Icons.Rounded.Menu, contentDescription = "منوی آیکون‌ها", tint = Color.White)
             }
         }
     }
@@ -354,6 +409,7 @@ private fun PlayUpdateFloatingBanner(
             tonalElevation = 2.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .testTag("play_update_banner"),
         ) {
@@ -383,7 +439,7 @@ private fun PlayUpdateFloatingBanner(
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                                 Text(
-                                    text = "کد نسخه ${updateState.availableVersionCode} • دریافت پس‌زمینه بدون خروج از برنامه",
+                                    text = "کد نسخه ${updateState.availableVersionCode} • دریافت پس‌زمینه",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
                                 )
@@ -423,31 +479,14 @@ private fun PlayUpdateFloatingBanner(
                         }
                     }
                     when (updateState) {
-                        is PlayUpdateUiState.Available -> {
-                            TextButton(
-                                onClick = onStartUpdate,
-                                modifier = Modifier.testTag("banner_start_update_button"),
-                            ) {
-                                Text("دانلود")
-                            }
-                        }
-                        is PlayUpdateUiState.Downloaded -> {
-                            Button(
-                                onClick = onCompleteUpdate,
-                                modifier = Modifier.testTag("banner_install_update_button"),
-                            ) {
-                                Text("نصب")
-                            }
-                        }
+                        is PlayUpdateUiState.Available -> TextButton(onClick = onStartUpdate) { Text("دانلود") }
+                        is PlayUpdateUiState.Downloaded -> Button(onClick = onCompleteUpdate) { Text("نصب") }
                         else -> Unit
                     }
                 }
                 if (updateState is PlayUpdateUiState.Downloading) {
                     if (updateState.totalBytesToDownload > 0L) {
-                        LinearProgressIndicator(
-                            progress = { updateState.progressFraction },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        LinearProgressIndicator(progress = { updateState.progressFraction }, modifier = Modifier.fillMaxWidth())
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }

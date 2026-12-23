@@ -19,24 +19,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BurstMode
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Face
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.RotateRight
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.SlowMotionVideo
-import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,7 +59,7 @@ fun GuideScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
@@ -90,41 +82,32 @@ fun GuideScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color(0xFF06131C).copy(alpha = 0.88f),
-                                            Color(0xFF06131C).copy(alpha = 0.45f),
-                                            Color.Transparent,
-                                        )
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color(0xFF10182B).copy(alpha = 0.86f))
                                     )
                                 ),
                         )
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(18.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.secondary,
+                                color = MaterialTheme.colorScheme.primary,
                                 shape = RoundedCornerShape(50.dp),
                             ) {
                                 Text(
-                                    text = "راهنمای نسخه ${BuildConfig.VERSION_NAME}",
+                                    text = "راهنمای کامل نسخه ${BuildConfig.VERSION_NAME}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                             Text(
-                                text = "کاراکترهای استودیویی واقعی مطابق تصویر (نسخه ۱.۹)",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                text = "آموزش سریع کار با طراحی آبی جدید و منوی یکپارچه",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
-                            )
-                            Text(
-                                text = "حذف کامل آدمک قبلی و نمایش مستقیم دقیقاً همان ۴ کاراکتر واقعی و انیمیشنی پیکساری همراه با دست‌ها و انگشتان متحرک، دوربین و گالری هوشمند",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f),
                             )
                         }
                     }
@@ -132,156 +115,146 @@ fun GuideScreen(
             }
 
             item {
-                GuideSectionCard(
-                    title = "موتور کاراکتر استودیویی جدید (نسخه ۱.۹)",
-                    items = listOf(
-                        GuideItem(
-                            icon = Icons.Rounded.Face,
-                            title = "تطابق صددرصدی با تصاویر تب تنظیمات",
-                            body = "مدل کم‌کیفیت قبلی به‌طور کامل حذف شد. اکنون هر ۴ کاراکتر (مرد واقعی، زن واقعی با شال، مرد انیمیشنی پیکساری و زن انیمیشنی پیکساری) دقیقاً با همان چهره، مو، چشم و لباس تصویر انتخابی خودشان زنده و متحرک نمایش داده می‌شوند.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.PanTool,
-                            title = "دست‌ها و بازوهای آناتومیک ۵ انگشتی",
-                            body = "رنگ پوست دست‌ها و رنگ لباس آستین‌ها به‌صورت خودکار از همان تصویر پرتره نمونه‌برداری می‌شود تا هیچ تفاوت رنگی بین چهره، بدن و دست‌ها وجود نداشته باشد. حرکت مچ، خم آرنج، جهت کف/پشت دست و ناخن‌ها کاملاً طبیعی و نرم است.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = "پلک‌زدن طبیعی، تنفس و نورپردازی زنده",
-                            body = "کاراکترها به‌طور طبیعی پلک می‌زنند، نفس می‌کشند و سرشان را متناسب با کلمه و حس چهره (لبخند، پرسش، تأکید، ناراحتی) تکان می‌دهند. همچنین سه پروفایل نورپردازی MetaHuman، HDRP و استاندارد روی پس‌زمینه و لبه‌های بدن اعمال می‌شوند.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.Swipe,
-                            title = "حرکت عمق و زوم روی دست‌ها",
-                            body = "با کشیدن یک انگشت زاویه عمق (پارالاکس) صحنه جابه‌جا می‌شود، با دو انگشت روی دست‌ها و چهره زوم کنید و با دو بار ضربه سریع به نمای پیش‌فرض بازگردید.",
-                        ),
-                    ),
+                GuideCardItem(
+                    icon = Icons.Rounded.GridView,
+                    title = "منوی یکپارچه آیکونی (بدون تب پایین)",
+                    body = "در طراحی جدید نسخه ۲.۱، نوار تب‌ها حذف شده است. با لمس دکمه منو (≡) در بالای صفحه آبی، شبکه ۲×۳ آیکون‌های رنگی باز می‌شود و به همه بخش‌ها (مترجم، دوربین و گالری، فرهنگ لغات، راهنما، درباره ما و تنظیمات) دسترسی دارید.",
                 )
             }
-
             item {
-                GuideSectionCard(
-                    title = "تشخیص هوشمند با دوربین زنده و گالری",
-                    items = listOf(
-                        GuideItem(
-                            icon = Icons.Rounded.CameraAlt,
-                            title = "دوربین زنده با تحلیل چهره، دست و بدن",
-                            body = "از بالای تب «مترجم» دکمه «دوربین زنده» را بزنید. پس از دادن مجوز دوربین، می‌توانید یک تصویر لحظه‌ای بگیرید تا حالت چهره، شکل و جهت دست‌ها و وضعیت بدن به‌صورت همزمان تحلیل و به کلمه یا جمله فارسی ترجمه شود.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.BurstMode,
-                            title = "عکاسی ۳ فریمی حرکت + اسکن خودکار پیوسته",
-                            body = "برای نشانه‌های حرکتی از دکمه «تحلیل حرکت (۳ فریم)» استفاده کنید یا کلید «اسکن خودکار» را فعال نمایید تا برنامه طبق بازه انتخاب‌شده در تنظیمات (۳ تا ۸ ثانیه) به‌صورت پیوسته ترجمه کند.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.PhotoLibrary,
-                            title = "ترجمه عکس و فیلم از گالری",
-                            body = "دکمه «گالری عکس/فیلم» را بزنید و یک عکس یا ویدیوی زبان اشاره انتخاب کنید. برنامه برای فیلم‌ها چندین فریم کلیدی (۴، ۶ یا ۸ فریم) را استخراج کرده و حرکت کامل را به متن فارسی تبدیل می‌کند.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.Security,
-                            title = "حریم خصوصی و انتخابگر امن اندروید",
-                            body = "انتخاب عکس و فیلم کاملاً از طریق Android Photo Picker بدون نیاز به مجوز دسترسی به حافظه انجام می‌شود. نتیجه تشخیص را می‌توانید فوراً با دکمه‌های «پخش سه‌بعدی» یا «خواندن صوتی» بازآفرینی کنید.",
-                        ),
-                    ),
+                GuideCardItem(
+                    icon = Icons.Rounded.Face,
+                    title = "کاراکتر شناور در صفحه آبی و حباب‌های گفتگو",
+                    body = "کاراکتر استودیویی شما (مرد/زن واقعی یا انیمیشنی پیکساری) با دست‌های پیوسته مستقیماً درون پس‌زمینه آبی قرار دارد. آخرین ترجمه به‌صورت حباب گفتگوی مدرن بالای نوار «شروع به نوشتن…» نمایش داده می‌شود و با دکمه‌های زیر حباب می‌توانید امتیاز دهید یا اشاره را تکرار کنید.",
                 )
             }
-
             item {
-                GuideSectionCard(
-                    title = "حرکت نرم، خوانش صوتی فارسی و آپدیت کم‌حجم",
-                    items = listOf(
-                        GuideItem(
-                            icon = Icons.Rounded.Animation,
-                            title = "منحنی Catmull-Rom و میرایی زنده دست‌ها",
-                            body = "مسیر مچ‌ها با منحنی قوسی پیوسته، شتاب‌گیری درجه ۵ و میرایی مستقل از نرخ فریم اجرا می‌شود تا حرکت دست‌ها کاملاً آرام، واضح و قابل‌یادگیری باشد.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.SlowMotionVideo,
-                            title = "کنترل سرعت و اسلایدر نرمی",
-                            body = "با دکمه‌های سریع ۰.۴× تا ۱× در مترجم و اسلایدر «نرمی و اینرسی حرکت دست‌ها» در تنظیمات می‌توانید سرعت یادگیری را شخصی‌سازی کنید.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.CloudDone,
-                            title = "TTS آنلاین فارسی (صدای طبیعی هوش مصنوعی)",
-                            body = "در حالت «صوت آنلاین»، متن فارسی با صدای طبیعی مرد یا زن (متناسب با کاراکتر انتخابی) از طریق سرویس Gemini TTS بدون قطع‌شدگی پخش می‌شود.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.OfflinePin,
-                            title = "TTS آفلاین فارسی (موتور بومی اندروید)",
-                            body = "در حالت «صوت آفلاین»، بدون نیاز به اینترنت از موتور Text-to-Speech فارسی نصب‌شده روی گوشی استفاده می‌شود.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.SystemUpdate,
-                            title = "آپدیت کم‌حجم گوگل پلی (In-App Updates)",
-                            body = "در صورت انتشار نسخه جدید روی گوگل پلی، تنها فایل‌های تغییرکرده در پس‌زمینه دانلود شده و با یک لمس نصب می‌شوند.",
-                        ),
-                        GuideItem(
-                            icon = Icons.Rounded.Verified,
-                            title = "۵ رکن زبان اشاره ایرانی (زاا)",
-                            body = "شکل دست، جهت کف دست، محل اجرا (سر/چانه/سینه)، مسیر حرکت (با خط دنباله نورانی) و حالت چهره همگی در ترجمه‌ها رعایت می‌شوند.",
-                        ),
-                    ),
+                GuideCardItem(
+                    icon = Icons.Rounded.DarkMode,
+                    title = "تغییر سریع تم تاریک و روشن",
+                    body = "با آیکون خورشید/ماه در نوار بالای صفحه یا داخل منوی آیکونی و همچنین پوشه «ظاهر و تم» در تنظیمات، می‌توانید بین تم تاریک (آبی سرمه‌ای شب) و تم روشن (آبی نیلی شفاف با حباب‌های سفید) جابه‌جا شوید.",
                 )
             }
-
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.HighQuality,
+                    title = "تنظیم گرافیک از «خیلی پایین» تا «ماکسیمم»",
+                    body = "در تنظیمات ← پوشه «کیفیت گرافیک و کاراکتر»، ۶ سطح کیفیت گرافیکی وجود دارد. روی گوشی‌های قدیمی «خیلی پایین» یا «پایین» بیشترین سرعت و کمترین مصرف باتری را می‌دهد و روی گوشی‌های قوی «فوق‌العاده» و «ماکسیمم» تمام جزئیات نور، بوکه، سایه، بافت لباس و خطوط کف دست را فعال می‌کند.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.FolderOpen,
+                    title = "تنظیمات پوشه‌بندی‌شده و مرتب",
+                    body = "تمام تنظیمات درون ۶ پوشه بازشونده مرتب شده‌اند: ظاهر و تم، کیفیت گرافیک و کاراکتر، پخش/انیمیشن/دوربین، صوت فارسی (TTS)، ذخیره بازی و پیشرفت، و به‌روزرسانی و سیستم.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.Save,
+                    title = "حالت ذخیره بازی، سطح و فایل پشتیبان (JSON)",
+                    body = "با هر ترجمه، تمرین از فرهنگ لغات یا تشخیص با دوربین، امتیاز (XP) و سطح شما (نمایش در نوار سبز بالای صفحه اصلی) افزایش می‌یابد. از پوشه «ذخیره بازی» می‌توانید پیشرفت را فوری ذخیره کرده، فایل پشتیبان JSON بگیرید یا فایل قبلی را بازیابی کنید.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.CameraAlt,
+                    title = "دوربین زنده و گالری عکس/فیلم",
+                    body = "دکمه دوربین کنار کادر نوشتن، تشخیص زنده حرکات چهره و دست را باز می‌کند. همچنین از علامت «+» درون کادر پیام می‌توانید عکس یا فیلم را از گالری انتخاب کنید تا مستقیماً ترجمه شود.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.RecordVoiceOver,
+                    title = "خوانش صوتی فارسی آنلاین و آفلاین",
+                    body = "می‌توانید حالت TTS آنلاین (کیفیت طبیعی با هوش مصنوعی Gemini) یا آفلاین (موتور فارسی گوشی) را از نوار ابزار کناری یا پوشه «صوت فارسی» در تنظیمات انتخاب کنید.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.MenuBook,
+                    title = "فرهنگ لغات و انگشت‌نگاری فارسی",
+                    body = "برای یادگیری گام‌به‌گام واژگان پرکاربرد به فرهنگ لغات سر بزنید یا با زدن «+» کنار کادر نوشتن، هر متن فارسی را حرف‌به‌حرف انگشت‌نگاری کنید.",
+                )
+            }
+            item {
+                GuideCardItem(
+                    icon = Icons.Rounded.SystemUpdate,
+                    title = "آپدیت کم‌حجم گوگل پلی",
+                    body = "به‌کمک ساختار App Bundle و سیستم In-App Updates، در صورت انتشار نسخه جدید در گوگل پلی تنها بخش‌های تغییرکرده در پس‌زمینه دانلود می‌شوند.",
+                )
+            }
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                        Text(
+                            text = "نکته: تمام اطلاعات کاربری و ذخیره بازی به‌صورت امن و بدون نیاز به مجوز دسترسی به حافظه گوشی نگهداری و پشتیبان‌گیری می‌شوند.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
 
-private data class GuideItem(
-    val icon: ImageVector,
-    val title: String,
-    val body: String,
-)
-
 @Composable
-private fun GuideSectionCard(
+private fun GuideCardItem(
+    icon: ImageVector,
     title: String,
-    items: List<GuideItem>,
+    body: String,
 ) {
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            items.forEach { item ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-                        Text(item.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

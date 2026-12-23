@@ -19,6 +19,7 @@ import com.example.data.TtsUiState
 import com.example.data.VisionMediaSource
 import com.example.data.VisionUiState
 import com.example.model.AppAccentTheme
+import com.example.model.AppSaveData
 import com.example.model.AppSettings
 import com.example.model.AvatarHeadStyle
 import com.example.model.AvatarOutfitTheme
@@ -27,7 +28,9 @@ import com.example.model.CharacterGender
 import com.example.model.CharacterPreset
 import com.example.model.CharacterRenderPipeline
 import com.example.model.CharacterVisualStyle
+import com.example.model.ChatMessage
 import com.example.model.EyeColor
+import com.example.model.GraphicsQualityTier
 import com.example.model.HairColor
 import com.example.model.LightingMood
 import com.example.model.SignSequence
@@ -37,6 +40,8 @@ import com.example.model.SkinTone
 import com.example.model.StudioBackdropStyle
 import com.example.model.TextScaleOption
 import com.example.model.TtsMode
+import com.example.data.SaveProgressManager
+import com.example.data.SaveSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +86,8 @@ data class SignStageState(
     val dictionarySearch: String = "",
     val isCameraGalleryOpen: Boolean = false,
     val cameraGalleryInitialMode: Int = 0, // 0 = Camera, 1 = Gallery
+    val isHubMenuOpen: Boolean = false,
+    val saveBannerMessage: String? = null,
 ) {
     val activeSign: SignWord
         get() = activeSequence.signs.getOrElse(activeSignIndex) {
@@ -117,6 +124,20 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
             initialValue = AppSettings(),
         )
 
+    val saveData: StateFlow<AppSaveData> = prefsRepo.saveDataFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AppSaveData(),
+        )
+
+    val chatMessages: StateFlow<List<ChatMessage>> = prefsRepo.chatHistoryFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = SaveProgressManager.defaultChatMessages(),
+        )
+
     private val _state = MutableStateFlow(SignStageState())
     val state: StateFlow<SignStageState> = _state.asStateFlow()
 
@@ -141,13 +162,26 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun selectTab(tab: MainTab) {
-        _state.update { it.copy(currentTab = tab, isCameraGalleryOpen = false) }
+        _state.update { it.copy(currentTab = tab, isCameraGalleryOpen = false, isHubMenuOpen = false) }
+    }
+
+    fun openHubMenu() {
+        _state.update { it.copy(isHubMenuOpen = true) }
+    }
+
+    fun closeHubMenu() {
+        _state.update { it.copy(isHubMenuOpen = false) }
+    }
+
+    fun clearSaveBanner() {
+        _state.update { it.copy(saveBannerMessage = null) }
     }
 
     fun openCameraGallery(initialMode: Int = 0) {
         _state.update {
             it.copy(
                 isCameraGalleryOpen = true,
+                isHubMenuOpen = false,
                 cameraGalleryInitialMode = initialMode.coerceIn(0, 1),
             )
         }
@@ -161,7 +195,7 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
     fun sendRecognizedTextTo3D(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        _state.update { it.copy(isCameraGalleryOpen = false, currentTab = MainTab.TRANSLATOR, inputText = clean) }
+        _state.update { it.copy(isCameraGalleryOpen = false, isHubMenuOpen = false, currentTab = MainTab.TRANSLATOR, inputText = clean) }
         translateText(clean)
     }
 
@@ -214,6 +248,8 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
             )
         }
         startPlaybackLoop()
+        appendChatExchange(sign.word, sign.movementDesc, "فرهنگ استاندارد • ${sign.category}")
+        recordPractice(xp = 15, word = sign.word)
         if (settings.value.ttsAutoSpeak) {
             speakCurrentText(sign.word)
         }
@@ -264,6 +300,8 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
                 )
             }
             startPlaybackLoop()
+            appendChatExchange(query, sequence.explanationFa, "فرهنگ استاندارد • ${sequence.glossSummary}")
+            recordPractice(xp = 15, word = query)
             if (settings.value.ttsAutoSpeak) {
                 speakCurrentText(query)
             }
@@ -291,6 +329,8 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
                         )
                     }
                     startPlaybackLoop()
+                    appendChatExchange(query, result.sequence.explanationFa, "ترجمه هوشمند • ${result.sequence.glossSummary}")
+                    recordPractice(xp = 25, word = query)
                     if (settings.value.ttsAutoSpeak) {
                         speakCurrentText(query)
                     }
@@ -341,6 +381,8 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
             )
         }
         startPlaybackLoop()
+        appendChatExchange(text, sequence.explanationFa, "انگشت‌نگاری فارسی")
+        recordPractice(xp = 10, word = text)
     }
 
     fun togglePlayPause() {
@@ -455,6 +497,14 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
     // Settings mutators persisted via DataStore
     fun setDarkTheme(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setDarkTheme(enabled) }
+    }
+
+    fun toggleDarkTheme() {
+        viewModelScope.launch { prefsRepo.setDarkTheme(!settings.value.darkTheme) }
+    }
+
+    fun setGraphicsQuality(tier: GraphicsQualityTier) {
+        viewModelScope.launch { prefsRepo.setGraphicsQuality(tier) }
     }
 
     fun setAppAccentTheme(theme: AppAccentTheme) {
@@ -587,6 +637,10 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
         result.onSuccess { record ->
             _visionState.value = VisionUiState.Success(record)
             _recognitionHistory.update { list -> (listOf(record) + list).take(12) }
+            if (record.isSignDetected && record.recognizedText.isNotBlank()) {
+                recordPractice(xp = 30, word = record.recognizedText)
+                appendChatExchange(record.recognizedText, record.explanationFa.ifBlank { "تشخیص هوشمند با دوربین/گالری" }, "تشخیص بینایی هوش مصنوعی")
+            }
             if (settings.value.ttsAutoSpeak && record.isSignDetected && record.recognizedText.isNotBlank()) {
                 speakCurrentText(record.recognizedText)
             }
@@ -695,7 +749,101 @@ class SignLanguageViewModel(application: Application) : AndroidViewModel(applica
     fun resetAllSettings() {
         viewModelScope.launch {
             prefsRepo.resetDefaults()
-            _state.update { it.copy(cameraPreset = CameraPreset.FRONT) }
+            _state.update { it.copy(cameraPreset = CameraPreset.FRONT, saveBannerMessage = "همه تنظیمات به پیش‌فرض بازگشت.") }
+        }
+    }
+
+    // Game Save & Progress + Chat bubble helpers
+    fun recordPractice(xp: Int = 15, word: String? = null) {
+        viewModelScope.launch { prefsRepo.recordPracticeXp(xp, word) }
+    }
+
+    fun toggleFavoriteWord(word: String) {
+        viewModelScope.launch { prefsRepo.toggleFavoriteWord(word) }
+    }
+
+    fun setAutoSaveEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setAutoSaveEnabled(enabled) }
+    }
+
+    fun saveProgressNow() {
+        viewModelScope.launch {
+            prefsRepo.stampManualSaveNow(chatMessages.value)
+            _state.update { it.copy(saveBannerMessage = "پیشرفت و وضعیت بازی با موفقیت روی گوشی ذخیره شد.") }
+        }
+    }
+
+    fun exportSaveToUri(uri: Uri) {
+        viewModelScope.launch {
+            val snap = SaveSnapshot(
+                saveData = saveData.value,
+                settings = settings.value,
+                chatMessages = chatMessages.value,
+            )
+            SaveProgressManager.exportToUri(getApplication(), uri, snap)
+                .onSuccess {
+                    prefsRepo.stampManualSaveNow(chatMessages.value)
+                    _state.update { it.copy(saveBannerMessage = "فایل پشتیبان بازی (JSON) با موفقیت ذخیره شد.") }
+                }
+                .onFailure { err ->
+                    _state.update { it.copy(saveBannerMessage = err.message ?: "خطا در خروجی گرفتن از فایل ذخیره.") }
+                }
+        }
+    }
+
+    fun importSaveFromUri(uri: Uri) {
+        viewModelScope.launch {
+            SaveProgressManager.importFromUri(getApplication(), uri)
+                .onSuccess { snap ->
+                    prefsRepo.restoreSaveSnapshot(snap)
+                    _state.update {
+                        it.copy(
+                            cameraPreset = snap.settings.cameraPreset,
+                            saveBannerMessage = "ذخیره بازی با موفقیت بازیابی شد (سطح ${snap.saveData.level}).",
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _state.update { it.copy(saveBannerMessage = "فایل پشتیبان معتبر نبود: ${err.message ?: "خطای خواندن"}") }
+                }
+        }
+    }
+
+    fun resetSaveProgress() {
+        viewModelScope.launch {
+            prefsRepo.resetSaveProgress()
+            _state.update { it.copy(saveBannerMessage = "امتیاز، سطح و تاریخچه تمرین‌ها بازنشانی شد.") }
+        }
+    }
+
+    fun setChatMessageLike(id: Long, value: Int) {
+        viewModelScope.launch {
+            val updated = chatMessages.value.map { msg ->
+                if (msg.id == id) msg.copy(liked = if (msg.liked == value) 0 else value) else msg
+            }
+            prefsRepo.saveChatMessages(updated)
+        }
+    }
+
+    private fun appendChatExchange(userText: String, replyText: String, subtitle: String) {
+        viewModelScope.launch {
+            val baseId = System.currentTimeMillis()
+            val updated = (chatMessages.value + listOf(
+                ChatMessage(
+                    id = baseId,
+                    isUser = true,
+                    text = userText,
+                    queryToReplay = userText,
+                ),
+                ChatMessage(
+                    id = baseId + 1L,
+                    isUser = false,
+                    text = replyText,
+                    subtitle = subtitle,
+                    queryToReplay = userText,
+                ),
+            )).takeLast(24)
+            prefsRepo.saveChatMessages(updated)
         }
     }
 

@@ -166,7 +166,7 @@ fun PersianSignTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightStatusBars = false
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }

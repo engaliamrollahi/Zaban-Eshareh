@@ -67,3 +67,23 @@ val StudioGridLine = Color(0xFF254D5F)
 val ErrorCoral = Color(0xFFC53B3B)
 val ErrorContainerLight = Color(0xFFFFE5E5)
 val ErrorContainerDark = Color(0xFF5A1A1A)
+
+// Replika-inspired Full-Screen Blue Canvas Palette (Dark & Light Themes)
+val CanvasDarkTop = Color(0xFF233052)
+val CanvasDarkMid = Color(0xFF19233D)
+val CanvasDarkBottom = Color(0xFF11182B)
+val CanvasDarkBubbleBot = Color(0xFF344162)
+val CanvasDarkBubbleUser = Color(0xFF2B3654)
+val CanvasDarkInputBg = Color(0xFF202A46)
+
+val CanvasLightTop = Color(0xFF667AE0)
+val CanvasLightMid = Color(0xFF475DB8)
+val CanvasLightBottom = Color(0xFF2D408F)
+val CanvasLightBubbleBot = Color(0xFFFFFFFF)
+val CanvasLightBubbleUser = Color(0xFFE7ECF8)
+val CanvasLightInputBg = Color(0xFF253778)
+
+val LevelPillStart = Color(0xFF3F6A73)
+val LevelPillEnd = Color(0xFF69A896)
+val LevelPillTrack = Color(0xFF334268)
+

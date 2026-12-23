@@ -106,7 +106,7 @@ object CharacterRigRepository {
             chinY = 0.705f,
             neckPivotY = 0.76f,
             shoulderLineY = 0.87f,
-            torsoBlendStartY = 0.77f,
+            torsoBlendStartY = 0.72f,
             cheekLeftX = 0.385f,
             cheekLeftY = 0.475f,
             cheekRightX = 0.615f,
@@ -118,12 +118,12 @@ object CharacterRigRepository {
             isStylizedPixar = false,
             isFemale = false,
             headScaleFactor = 1.00f,
-            bgFloodTolerance = 46f,
-            bgFeatherSoftness = 24f,
-            cutoutBottomY = 0.92f,
+            bgFloodTolerance = 31f,
+            bgFeatherSoftness = 18f,
+            cutoutBottomY = 0.90f,
             shoulderWidthRatio = 1.04f,
-            armThicknessRatio = 1.04f,
-            handScaleRatio = 1.02f,
+            armThicknessRatio = 1.02f,
+            handScaleRatio = 0.96f,
         )
         CharacterPreset.FEMALE_REALISTIC -> CharacterPortraitSpec(
             preset = CharacterPreset.FEMALE_REALISTIC,
@@ -137,7 +137,7 @@ object CharacterRigRepository {
             chinY = 0.640f,
             neckPivotY = 0.71f,
             shoulderLineY = 0.84f,
-            torsoBlendStartY = 0.78f,
+            torsoBlendStartY = 0.74f,
             cheekLeftX = 0.395f,
             cheekLeftY = 0.455f,
             cheekRightX = 0.605f,
@@ -153,12 +153,12 @@ object CharacterRigRepository {
             isStylizedPixar = false,
             isFemale = true,
             headScaleFactor = 0.98f,
-            bgFloodTolerance = 44f,
-            bgFeatherSoftness = 22f,
-            cutoutBottomY = 0.93f,
-            shoulderWidthRatio = 0.90f,
+            bgFloodTolerance = 30f,
+            bgFeatherSoftness = 18f,
+            cutoutBottomY = 0.91f,
+            shoulderWidthRatio = 0.92f,
             armThicknessRatio = 0.88f,
-            handScaleRatio = 0.90f,
+            handScaleRatio = 0.88f,
         )
         CharacterPreset.MALE_ANIMATED -> CharacterPortraitSpec(
             preset = CharacterPreset.MALE_ANIMATED,
@@ -172,7 +172,7 @@ object CharacterRigRepository {
             chinY = 0.725f,
             neckPivotY = 0.78f,
             shoulderLineY = 0.89f,
-            torsoBlendStartY = 0.81f,
+            torsoBlendStartY = 0.76f,
             cheekLeftX = 0.365f,
             cheekLeftY = 0.545f,
             cheekRightX = 0.635f,
@@ -184,12 +184,12 @@ object CharacterRigRepository {
             isStylizedPixar = true,
             isFemale = false,
             headScaleFactor = 1.07f,
-            bgFloodTolerance = 50f,
-            bgFeatherSoftness = 26f,
-            cutoutBottomY = 0.94f,
+            bgFloodTolerance = 35f,
+            bgFeatherSoftness = 20f,
+            cutoutBottomY = 0.92f,
             shoulderWidthRatio = 0.98f,
-            armThicknessRatio = 0.98f,
-            handScaleRatio = 1.06f,
+            armThicknessRatio = 0.96f,
+            handScaleRatio = 1.00f,
         )
         CharacterPreset.FEMALE_ANIMATED -> CharacterPortraitSpec(
             preset = CharacterPreset.FEMALE_ANIMATED,
@@ -203,7 +203,7 @@ object CharacterRigRepository {
             chinY = 0.705f,
             neckPivotY = 0.76f,
             shoulderLineY = 0.88f,
-            torsoBlendStartY = 0.82f,
+            torsoBlendStartY = 0.77f,
             cheekLeftX = 0.355f,
             cheekLeftY = 0.555f,
             cheekRightX = 0.645f,
@@ -215,12 +215,12 @@ object CharacterRigRepository {
             isStylizedPixar = true,
             isFemale = true,
             headScaleFactor = 1.06f,
-            bgFloodTolerance = 50f,
-            bgFeatherSoftness = 26f,
-            cutoutBottomY = 0.94f,
-            shoulderWidthRatio = 0.86f,
+            bgFloodTolerance = 35f,
+            bgFeatherSoftness = 20f,
+            cutoutBottomY = 0.92f,
+            shoulderWidthRatio = 0.88f,
             armThicknessRatio = 0.84f,
-            handScaleRatio = 0.96f,
+            handScaleRatio = 0.92f,
         )
     }
 
@@ -392,23 +392,36 @@ object CharacterRigRepository {
             val g = AndroidColor.green(p).toFloat()
             val b = AndroidColor.blue(p).toFloat()
 
+            val fx = x.toFloat() / w
+            val fy = y.toFloat() / h
+            val nx = fx - 0.5f
+
             // Protect the inner face oval unconditionally so eyes/shadowed skin are never touched
-            val nx = (x.toFloat() / w) - 0.5f
-            val ny = (y.toFloat() / h) - 0.44f
-            if ((nx * nx) / (0.19f * 0.19f) + (ny * ny) / (0.24f * 0.24f) < 1f) {
+            val nyFace = fy - 0.44f
+            if ((nx * nx) / (0.19f * 0.19f) + (nyFace * nyFace) / (0.24f * 0.24f) < 1f) {
                 return false
+            }
+
+            // Protect the entire hair crown / bun / hijab interior oval so dark hair highlights are never bitten!
+            val nyHair = fy - 0.27f
+            val hairHalfW = if (spec.isStylizedPixar) 0.25f else 0.21f
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+            if ((nx * nx) / (hairHalfW * hairHalfW) + (nyHair * nyHair) / (0.21f * 0.21f) < 1f) {
+                val chromaSpread = max(r, max(g, b)) - min(r, min(g, b))
+                if (lum < 72f || chromaSpread < 26f || r > b - 6f) {
+                    return false
+                }
             }
 
             // Protect warm skin / cream shawl / warm brown hair hues strongly
             val warmth = r - b
-            if (warmth > 28f && y > (h * 0.14f).toInt()) {
+            if (warmth > 20f && fy > 0.10f) {
                 return false
             }
 
             // Protect dark black/charcoal clothing below the neck/shoulder zone
-            val lum = 0.299f * r + 0.587f * g + 0.114f * b
             val blueTint = b - r
-            if (y > (h * 0.72f).toInt() && nx > -0.32f && nx < 0.32f && lum < 78f) {
+            if (fy > 0.70f && abs(nx) < 0.34f && lum < 86f) {
                 return false
             }
 
@@ -422,15 +435,12 @@ object CharacterRigRepository {
             val db2 = b - taB
             val dTop = dr2 * dr2 + dg2 * dg2 + db2 * db2
 
-            // Slightly stricter inside the central hair crown so deep hair strands stay intact
-            val nearCenterTop = abs(nx) < 0.24f && y < (h * 0.42f).toInt()
-            val effectiveTolSq = if (nearCenterTop && lum < 42f && blueTint < 8f) {
-                tolSq * 0.32f
-            } else {
-                tolSq
+            // Reject pixels that lack the backdrop's teal-slate hue signature near the top hair zone
+            if (fy < 0.48f && abs(nx) < 0.30f && blueTint < 4f && lum < 64f) {
+                return false
             }
 
-            return min(dRow, dTop) <= effectiveTolSq
+            return min(dRow, dTop) <= tolSq
         }
 
         // Seed flood-fill from top edge and side edges down to shoulders
@@ -527,15 +537,17 @@ object CharacterRigRepository {
                     1f
                 }
 
-                // Softly taper the outer left/right lower shoulders so sleeves blend seamlessly
+                // Softly taper the outer left/right lower shoulders into a rounded elliptical collar bust
+                // so zero flat horizontal edges ever show across the torso!
                 val nx = abs(x.toFloat() / w - 0.5f)
-                val maxShoulderHalfW = if (spec.isFemale) 0.34f else 0.37f
-                if (ny > 0.68f && nx > maxShoulderHalfW * 0.72f) {
-                    val sideFade = 1f - ((nx - maxShoulderHalfW * 0.72f) / (maxShoulderHalfW * 0.40f)).coerceIn(0f, 1f)
-                    a *= smoothstep(sideFade)
+                val shoulderHalfW = if (spec.isFemale) 0.25f else 0.28f
+                if (ny > 0.64f) {
+                    val tSide = ((nx - shoulderHalfW * 0.52f) / (shoulderHalfW * 0.65f)).coerceIn(0f, 1f)
+                    val verticalStrength = ((ny - 0.64f) / 0.16f).coerceIn(0f, 1f)
+                    a *= smoothstep(1f - tSide * verticalStrength)
                 }
 
-                // Soft vertical fade-out along the lower chest so the portrait melts cleanly into the garment body
+                // Soft vertical fade-out along the lower collar/neck/chest
                 val fadeStart = spec.torsoBlendStartY
                 val fadeEnd = spec.cutoutBottomY
                 if (ny > fadeStart) {

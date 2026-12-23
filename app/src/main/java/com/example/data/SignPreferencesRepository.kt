@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppAccentTheme
+import com.example.model.AppSaveData
 import com.example.model.AppSettings
 import com.example.model.AvatarHeadStyle
 import com.example.model.AvatarOutfitTheme
@@ -17,7 +19,9 @@ import com.example.model.CameraPreset
 import com.example.model.CharacterGender
 import com.example.model.CharacterRenderPipeline
 import com.example.model.CharacterVisualStyle
+import com.example.model.ChatMessage
 import com.example.model.EyeColor
+import com.example.model.GraphicsQualityTier
 import com.example.model.HairColor
 import com.example.model.LightingMood
 import com.example.model.SkinTone
@@ -46,6 +50,7 @@ class SignPreferencesRepository(private val context: Context) {
         val SHOW_GRID = booleanPreferencesKey("show_studio_grid")
         val SHOW_HUD_LABELS = booleanPreferencesKey("show_hud_labels")
         val HIGH_QUALITY = booleanPreferencesKey("high_quality_shading")
+        val GRAPHICS_QUALITY = stringPreferencesKey("graphics_quality_tier")
         val TTS_MODE = stringPreferencesKey("tts_mode")
         val TTS_AUTO_SPEAK = booleanPreferencesKey("tts_auto_speak")
         val TTS_SPEECH_RATE = floatPreferencesKey("tts_speech_rate")
@@ -65,6 +70,16 @@ class SignPreferencesRepository(private val context: Context) {
         val BACKDROP_STYLE = stringPreferencesKey("backdrop_style")
         val CAMERA_PRESET = stringPreferencesKey("camera_preset")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+
+        // Game Save / Progress keys
+        val SAVE_XP = intPreferencesKey("save_xp")
+        val SAVE_PRACTICED_COUNT = intPreferencesKey("save_practiced_count")
+        val SAVE_STREAK_DAYS = intPreferencesKey("save_streak_days")
+        val SAVE_LAST_PRACTICE_DATE = stringPreferencesKey("save_last_practice_date")
+        val SAVE_FAVORITES = stringPreferencesKey("save_favorites")
+        val SAVE_LAST_SAVED_MS = longPreferencesKey("save_last_saved_ms")
+        val SAVE_AUTO_ENABLED = booleanPreferencesKey("save_auto_enabled")
+        val SAVE_CHAT_HISTORY = stringPreferencesKey("save_chat_history")
     }
 
     val settingsFlow: Flow<AppSettings> = context.signDataStore.data.map { prefs ->
@@ -82,6 +97,7 @@ class SignPreferencesRepository(private val context: Context) {
         val backdropName = prefs[Keys.BACKDROP_STYLE]
         val camName = prefs[Keys.CAMERA_PRESET]
         val ttsModeName = prefs[Keys.TTS_MODE]
+        val qualityName = prefs[Keys.GRAPHICS_QUALITY]
         val recentRaw = prefs[Keys.RECENT_SEARCHES]
         val recents = if (recentRaw.isNullOrBlank()) {
             listOf("سلام", "دوستت دارم", "ممنون", "آب", "کمک")
@@ -90,9 +106,9 @@ class SignPreferencesRepository(private val context: Context) {
         }
 
         AppSettings(
-            darkTheme = prefs[Keys.DARK_THEME] ?: false,
+            darkTheme = prefs[Keys.DARK_THEME] ?: true,
             appAccentTheme = AppAccentTheme.entries.firstOrNull { it.name == accentName }
-                ?: AppAccentTheme.TURQUOISE,
+                ?: AppAccentTheme.SAPPHIRE,
             textScale = TextScaleOption.entries.firstOrNull { it.name == textScaleName }
                 ?: TextScaleOption.NORMAL,
             playbackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 0.75f,
@@ -104,6 +120,8 @@ class SignPreferencesRepository(private val context: Context) {
             showStudioGrid = prefs[Keys.SHOW_GRID] ?: true,
             showHudLabels = prefs[Keys.SHOW_HUD_LABELS] ?: true,
             highQualityShading = prefs[Keys.HIGH_QUALITY] ?: true,
+            graphicsQuality = GraphicsQualityTier.entries.firstOrNull { it.name == qualityName }
+                ?: GraphicsQualityTier.HIGH,
             ttsMode = TtsMode.entries.firstOrNull { it.name == ttsModeName } ?: TtsMode.ONLINE,
             ttsAutoSpeak = prefs[Keys.TTS_AUTO_SPEAK] ?: false,
             ttsSpeechRate = prefs[Keys.TTS_SPEECH_RATE] ?: 0.90f,
@@ -135,6 +153,31 @@ class SignPreferencesRepository(private val context: Context) {
                 ?: CameraPreset.FRONT,
             recentSearches = recents,
         )
+    }
+
+    val saveDataFlow: Flow<AppSaveData> = context.signDataStore.data.map { prefs ->
+        val xp = (prefs[Keys.SAVE_XP] ?: 20).coerceAtLeast(0)
+        val level = (xp / 100) + 1
+        val favRaw = prefs[Keys.SAVE_FAVORITES]
+        val favSet = if (favRaw.isNullOrBlank()) {
+            emptySet()
+        } else {
+            favRaw.split("|").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+        AppSaveData(
+            level = level,
+            xp = xp,
+            practicedCount = (prefs[Keys.SAVE_PRACTICED_COUNT] ?: 1).coerceAtLeast(0),
+            streakDays = (prefs[Keys.SAVE_STREAK_DAYS] ?: 1).coerceAtLeast(1),
+            lastPracticeDate = prefs[Keys.SAVE_LAST_PRACTICE_DATE] ?: SaveProgressManager.todayIsoDate(),
+            favoriteWords = favSet,
+            lastSavedMs = prefs[Keys.SAVE_LAST_SAVED_MS] ?: 0L,
+            autoSaveEnabled = prefs[Keys.SAVE_AUTO_ENABLED] ?: true,
+        )
+    }
+
+    val chatHistoryFlow: Flow<List<ChatMessage>> = context.signDataStore.data.map { prefs ->
+        SaveProgressManager.deserializeChatMessages(prefs[Keys.SAVE_CHAT_HISTORY])
     }
 
     suspend fun setDarkTheme(enabled: Boolean) {
@@ -183,6 +226,15 @@ class SignPreferencesRepository(private val context: Context) {
 
     suspend fun setHighQualityShading(enabled: Boolean) {
         context.signDataStore.edit { it[Keys.HIGH_QUALITY] = enabled }
+    }
+
+    suspend fun setGraphicsQuality(tier: GraphicsQualityTier) {
+        context.signDataStore.edit {
+            it[Keys.GRAPHICS_QUALITY] = tier.name
+            it[Keys.HIGH_QUALITY] = tier.levelIndex >= GraphicsQualityTier.MEDIUM.levelIndex
+            it[Keys.SHOW_TRAILS] = tier.enableTrails
+            it[Keys.SHOW_GRID] = tier.enableGrid
+        }
     }
 
     suspend fun setTtsMode(mode: TtsMode) {
@@ -281,6 +333,115 @@ class SignPreferencesRepository(private val context: Context) {
     suspend fun clearRecentSearches() {
         context.signDataStore.edit { prefs ->
             prefs.remove(Keys.RECENT_SEARCHES)
+        }
+    }
+
+    // Game Save / Progress mutators
+    suspend fun setAutoSaveEnabled(enabled: Boolean) {
+        context.signDataStore.edit { it[Keys.SAVE_AUTO_ENABLED] = enabled }
+    }
+
+    suspend fun recordPracticeXp(xpGain: Int = 15, word: String? = null) {
+        val today = SaveProgressManager.todayIsoDate()
+        context.signDataStore.edit { prefs ->
+            val curXp = (prefs[Keys.SAVE_XP] ?: 20).coerceAtLeast(0)
+            val curCount = (prefs[Keys.SAVE_PRACTICED_COUNT] ?: 1).coerceAtLeast(0)
+            val lastDate = prefs[Keys.SAVE_LAST_PRACTICE_DATE] ?: today
+            val curStreak = (prefs[Keys.SAVE_STREAK_DAYS] ?: 1).coerceAtLeast(1)
+
+            val newStreak = if (lastDate != today && lastDate.isNotBlank()) curStreak + 1 else curStreak
+            prefs[Keys.SAVE_XP] = curXp + xpGain.coerceAtLeast(0)
+            prefs[Keys.SAVE_PRACTICED_COUNT] = curCount + 1
+            prefs[Keys.SAVE_STREAK_DAYS] = newStreak
+            prefs[Keys.SAVE_LAST_PRACTICE_DATE] = today
+            if (prefs[Keys.SAVE_AUTO_ENABLED] ?: true) {
+                prefs[Keys.SAVE_LAST_SAVED_MS] = System.currentTimeMillis()
+            }
+            if (!word.isNullOrBlank()) {
+                val clean = word.trim()
+                val curRecents = prefs[Keys.RECENT_SEARCHES]
+                    ?.split("|")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: listOf("سلام", "ممنون")
+                prefs[Keys.RECENT_SEARCHES] = (listOf(clean) + curRecents.filterNot { it == clean }).take(8).joinToString("|")
+            }
+        }
+    }
+
+    suspend fun toggleFavoriteWord(word: String) {
+        val clean = word.trim()
+        if (clean.isEmpty()) return
+        context.signDataStore.edit { prefs ->
+            val cur = prefs[Keys.SAVE_FAVORITES]
+                ?.split("|")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (!cur.add(clean)) cur.remove(clean)
+            prefs[Keys.SAVE_FAVORITES] = cur.joinToString("|")
+        }
+    }
+
+    suspend fun saveChatMessages(messages: List<ChatMessage>) {
+        context.signDataStore.edit { prefs ->
+            prefs[Keys.SAVE_CHAT_HISTORY] = SaveProgressManager.serializeChatMessages(messages)
+        }
+    }
+
+    suspend fun stampManualSaveNow(messages: List<ChatMessage>): Long {
+        val now = System.currentTimeMillis()
+        context.signDataStore.edit { prefs ->
+            prefs[Keys.SAVE_LAST_SAVED_MS] = now
+            prefs[Keys.SAVE_CHAT_HISTORY] = SaveProgressManager.serializeChatMessages(messages)
+        }
+        return now
+    }
+
+    suspend fun restoreSaveSnapshot(snapshot: SaveSnapshot) {
+        val s = snapshot.saveData
+        val st = snapshot.settings
+        context.signDataStore.edit { prefs ->
+            prefs[Keys.SAVE_XP] = s.xp.coerceAtLeast(0)
+            prefs[Keys.SAVE_PRACTICED_COUNT] = s.practicedCount.coerceAtLeast(0)
+            prefs[Keys.SAVE_STREAK_DAYS] = s.streakDays.coerceAtLeast(1)
+            prefs[Keys.SAVE_LAST_PRACTICE_DATE] = s.lastPracticeDate.ifBlank { SaveProgressManager.todayIsoDate() }
+            prefs[Keys.SAVE_FAVORITES] = s.favoriteWords.joinToString("|")
+            prefs[Keys.SAVE_LAST_SAVED_MS] = System.currentTimeMillis()
+            prefs[Keys.SAVE_AUTO_ENABLED] = s.autoSaveEnabled
+            prefs[Keys.SAVE_CHAT_HISTORY] = SaveProgressManager.serializeChatMessages(snapshot.chatMessages)
+
+            prefs[Keys.DARK_THEME] = st.darkTheme
+            prefs[Keys.TEXT_SCALE] = st.textScale.name
+            prefs[Keys.PLAYBACK_SPEED] = st.playbackSpeed
+            prefs[Keys.ANIMATION_SMOOTHNESS] = st.animationSmoothness
+            prefs[Keys.LOOP_ENABLED] = st.loopEnabled
+            prefs[Keys.MIRROR_MODE] = st.mirrorMode
+            prefs[Keys.SHOW_TRAILS] = st.showMotionTrails
+            prefs[Keys.GRAPHICS_QUALITY] = st.graphicsQuality.name
+            prefs[Keys.TTS_MODE] = st.ttsMode.name
+            prefs[Keys.TTS_AUTO_SPEAK] = st.ttsAutoSpeak
+            prefs[Keys.TTS_SPEECH_RATE] = st.ttsSpeechRate
+            prefs[Keys.CHARACTER_GENDER] = st.characterGender.name
+            prefs[Keys.CHARACTER_STYLE] = st.characterStyle.name
+            prefs[Keys.RENDER_PIPELINE] = st.renderPipeline.name
+            prefs[Keys.OUTFIT_THEME] = st.outfitTheme.name
+            prefs[Keys.LIGHTING_MOOD] = st.lightingMood.name
+            prefs[Keys.CAMERA_PRESET] = st.cameraPreset.name
+            prefs[Keys.RECENT_SEARCHES] = st.recentSearches.joinToString("|")
+        }
+    }
+
+    suspend fun resetSaveProgress() {
+        context.signDataStore.edit { prefs ->
+            prefs[Keys.SAVE_XP] = 0
+            prefs[Keys.SAVE_PRACTICED_COUNT] = 0
+            prefs[Keys.SAVE_STREAK_DAYS] = 1
+            prefs[Keys.SAVE_LAST_PRACTICE_DATE] = SaveProgressManager.todayIsoDate()
+            prefs.remove(Keys.SAVE_FAVORITES)
+            prefs.remove(Keys.SAVE_CHAT_HISTORY)
+            prefs[Keys.SAVE_LAST_SAVED_MS] = System.currentTimeMillis()
         }
     }
 

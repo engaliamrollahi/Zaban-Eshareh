@@ -64,6 +64,8 @@ fun SignAvatar3DStage(
     cameraPreset: CameraPreset,
     onResetCamera: () -> Unit,
     modifier: Modifier = Modifier,
+    transparentBackdrop: Boolean = false,
+    hideHudChrome: Boolean = false,
 ) {
     val palette = remember(settings.outfitTheme, settings.skinTone, settings.hairColor, settings.eyeColor, settings.backdropStyle) {
         buildAvatarPalette(
@@ -91,8 +93,12 @@ fun SignAvatar3DStage(
 
     val stageDescription = stringResource(R.string.avatar_stage_cd)
 
-    Box(
-        modifier = modifier
+    val containerModifier = if (transparentBackdrop) {
+        modifier
+            .semantics { contentDescription = stageDescription }
+            .testTag("avatar_3d_stage")
+    } else {
+        modifier
             .clip(RoundedCornerShape(24.dp))
             .background(palette.studioBgTop)
             .border(
@@ -107,8 +113,10 @@ fun SignAvatar3DStage(
                 shape = RoundedCornerShape(24.dp),
             )
             .semantics { contentDescription = stageDescription }
-            .testTag("avatar_3d_stage"),
-    ) {
+            .testTag("avatar_3d_stage")
+    }
+
+    Box(modifier = containerModifier) {
         StudioCharacterStage(
             activeSign = activeSign,
             progress = progress,
@@ -118,6 +126,7 @@ fun SignAvatar3DStage(
             dragYawOffset = dragYawOffset,
             dragPitchOffset = dragPitchOffset,
             pinchZoomFactor = pinchZoomFactor,
+            transparentBackdrop = transparentBackdrop,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -148,7 +157,7 @@ fun SignAvatar3DStage(
 
         // Top Floating HUD Overlay
         AnimatedVisibility(
-            visible = settings.showHudLabels,
+            visible = settings.showHudLabels && !hideHudChrome,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -219,7 +228,7 @@ fun SignAvatar3DStage(
 
         // Bottom Floating HUD Overlay
         AnimatedVisibility(
-            visible = settings.showHudLabels,
+            visible = settings.showHudLabels && !hideHudChrome,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
