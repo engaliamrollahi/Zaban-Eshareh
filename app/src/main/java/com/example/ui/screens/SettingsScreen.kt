@@ -216,7 +216,7 @@ fun SettingsScreen(
                             Text("تنظیمات پوشه‌بندی‌شده", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
                         }
                         Text(
-                            text = "تم تاریک/روشن، گرافیک (خیلی پایین تا ماکسیمم)، کاراکتر، ذخیره بازی و سیستم — نسخه ${BuildConfig.VERSION_NAME}",
+                            text = "تم تاریک/روشن، گرافیک ۶ سطحی، کاراکتر، ذخیره بازی و آپدیت گوگل پلی — نسخه ${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

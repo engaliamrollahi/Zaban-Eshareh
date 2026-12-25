@@ -141,12 +141,12 @@ fun AboutScreen(
                         }
                         AboutFeatureRow(Icons.Rounded.GridView, "حذف کامل تب‌های پایین و تجمیع تمام بخش‌ها در منوی تمام‌صفحه آیکونی ۲×۳.")
                         AboutFeatureRow(Icons.Rounded.DarkMode, "بازطراحی صفحه اصلی با پس‌زمینه آبی مدرن، تم تاریک (سرمه‌ای) و تم روشن (نیلی با حباب سفید) و قرار گرفتن مستقیم کاراکتر در فضای آبی.")
-                        AboutFeatureRow(Icons.Rounded.HighQuality, "افزودن ۶ سطح کیفیت گرافیکی (خیلی پایین، پایین، متوسط، بالا، فوق‌العاده و ماکسیمم) متصل به رندر زنده صحنه.")
-                        AboutFeatureRow(Icons.Rounded.FolderOpen, "مرتب‌سازی کامل صفحه تنظیمات در قالب ۶ پوشه بازشونده (Accordion).")
-                        AboutFeatureRow(Icons.Rounded.Save, "سیستم ذخیره بازی و پیشرفت یادگیری (سطح، امتیاز XP، استمرار روزانه، ذخیره خودکار و خروجی/بازیابی فایل JSON بدون مجوز حافظه).")
-                        AboutFeatureRow(Icons.Rounded.CameraAlt, "تشخیص زنده زبان اشاره با دوربین (CameraX) و ترجمه عکس و فیلم از گالری.")
-                        AboutFeatureRow(Icons.Rounded.RecordVoiceOver, "پشتیبانی همزمان از خوانش صوتی فارسی آنلاین (Gemini TTS) و آفلاین.")
-                        AboutFeatureRow(Icons.Rounded.SystemUpdate, "آماده‌سازی کامل برای آپدیت‌های کم‌حجم گوگل پلی (In-App Updates & App Bundle).")
+                        AboutFeatureRow(Icons.Rounded.HighQuality, "۶ سطح کیفیت گرافیکی (خیلی پایین، پایین، متوسط، بالا، فوق‌العاده و ماکسیمم) متصل به رندر زنده صحنه.")
+                        AboutFeatureRow(Icons.Rounded.FolderOpen, "تنظیمات پوشه‌بندی‌شده در قالب ۶ پوشه بازشونده مرتب (Accordion).")
+                        AboutFeatureRow(Icons.Rounded.Save, "ذخیره بازی و پیشرفت یادگیری (سطح، امتیاز XP، استمرار روزانه، ذخیره خودکار و پشتیبان JSON بدون مجوز حافظه).")
+                        AboutFeatureRow(Icons.Rounded.CameraAlt, "تشخیص زنده زبان اشاره با دوربین (CameraX 1.5.0) و ترجمه عکس و فیلم از گالری.")
+                        AboutFeatureRow(Icons.Rounded.RecordVoiceOver, "خوانش صوتی فارسی همزمان به‌صورت آنلاین (Gemini TTS) و آفلاین.")
+                        AboutFeatureRow(Icons.Rounded.SystemUpdate, "آماده برای انتشار در گوگل پلی (کد نسخه ۱۳) به همراه گالری پیش‌نمایش تصویری بخش‌های اصلی در فایل README.md.")
                     }
                 }
             }
